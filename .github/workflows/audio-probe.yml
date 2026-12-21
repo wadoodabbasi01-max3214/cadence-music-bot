@@ -26,22 +26,29 @@ jobs:
         run: |
           set +e
           .tools/bin/yt-dlp --version
-          docker run --name bgutil-provider -d --init -p 127.0.0.1:4416:4416 brainicism/bgutil-ytdlp-pot-provider:2.0.2
-          echo "docker run exit=$?"
-          mkdir -p ~/.config/yt-dlp/plugins
-          curl -fsSL -o ~/.config/yt-dlp/plugins/bgutil-ytdlp-pot-provider.zip https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases/download/2.0.2/bgutil-ytdlp-pot-provider.zip
-          echo "plugin download exit=$? size=$(stat -c %s ~/.config/yt-dlp/plugins/bgutil-ytdlp-pot-provider.zip 2>/dev/null)"
-          sleep 6
-          curl -s -m 5 -o /dev/null -w 'provider ping=%{http_code}\n' http://127.0.0.1:4416/ping
-          for label in default tv_embedded web_safari mweb android_vr; do
-            rm -f yt-c.json yt-c.err
-            if [ "$label" = default ]; then ea=""; else ea="--extractor-args youtube:player_client=$label"; fi
-            .tools/bin/yt-dlp --no-warnings -f bestaudio -J --js-runtimes node $ea "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-c.json 2> yt-c.err
-            code=$?
-            summary=$(node -e "try{const j=JSON.parse(require('fs').readFileSync('yt-c.json','utf8'));console.log('RESULT ext='+j.ext+' codec='+j.acodec+' hasUrl='+Boolean(j.url));}catch(e){console.log('nojson')}")
-            echo "== $label exit=$code $summary :: $(tr '\n' ' ' < yt-c.err | tail -c 350)"
-          done
-          docker logs --tail 12 bgutil-provider 2>&1 | tail -12
+          echo "--- before WARP ---"
+          curl -s -m 10 https://www.cloudflare.com/cdn-cgi/trace | grep -E "^(ip|warp)="
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq cloudflare-warp
+          echo "warp install exit=$?"
+          warp-cli --accept-tos registration new
+          warp-cli --accept-tos mode proxy
+          warp-cli --accept-tos proxy port 40000
+          warp-cli --accept-tos connect
+          sleep 8
+          warp-cli --accept-tos status
+          echo "--- via warp socks proxy ---"
+          curl -s -m 10 --socks5-hostname 127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep -E "^(ip|warp)="
+          .tools/bin/yt-dlp --no-warnings -f bestaudio -J --js-runtimes node --proxy socks5h://127.0.0.1:40000 "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-w.json 2> yt-w.err
+          echo "== warp proxy default exit=$?"
+          node -e "try{const j=JSON.parse(require('fs').readFileSync('yt-w.json','utf8'));console.log('RESULT ext='+j.ext+' codec='+j.acodec+' hasUrl='+Boolean(j.url));}catch(e){console.log('nojson')}"
+          tail -c 350 yt-w.err
+          echo
+          .tools/bin/yt-dlp --no-warnings -f bestaudio -J --js-runtimes node --proxy socks5h://127.0.0.1:40000 --extractor-args "youtube:player_client=tv_embedded,default" "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-w2.json 2> yt-w2.err
+          echo "== warp proxy tv_embedded exit=$?"
+          node -e "try{const j=JSON.parse(require('fs').readFileSync('yt-w2.json','utf8'));console.log('RESULT ext='+j.ext+' codec='+j.acodec+' hasUrl='+Boolean(j.url));}catch(e){console.log('nojson')}"
+          tail -c 350 yt-w2.err
 
       - name: Probe Lavalink playback
         run: |
