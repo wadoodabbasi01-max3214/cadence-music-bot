@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.npm-cache/
+.tools/
+data/
+lavalink/*.jar
+lavalink/plugins/*.jar
+lavalink/logs/
+coverage/
+*.log
+lavalink.pid
+.host/

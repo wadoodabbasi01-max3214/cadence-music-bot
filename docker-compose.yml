@@ -1,0 +1,37 @@
+services:
+  lavalink:
+    build: ./lavalink
+    restart: unless-stopped
+    environment:
+      LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-youshallnotpass}
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
+      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
+      SPOTIFY_COUNTRY: ${SPOTIFY_COUNTRY:-US}
+      APPLE_MUSIC_COUNTRY: ${APPLE_MUSIC_COUNTRY:-US}
+      APPLE_MUSIC_TOKEN: ${APPLE_MUSIC_TOKEN:-}
+      TTS_VOICE: ${TTS_VOICE:-default}
+      LAVALINK_MEMORY: ${LAVALINK_MEMORY:-768m}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -H 'Authorization: ${LAVALINK_PASSWORD:-youshallnotpass}' http://127.0.0.1:2333/version >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  bot:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      lavalink:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      LAVALINK_HOST: lavalink
+      LAVALINK_PORT: 2333
+      DATA_DIR: /app/data
+    volumes:
+      - bot-data:/app/data
+
+volumes:
+  bot-data:

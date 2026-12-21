@@ -1,0 +1,155 @@
+import { ActivityType, Events, type Client, type Guild, type NonThreadGuildBasedChannel } from "discord.js";
+import type { Track } from "lavalink-client";
+import type { BotClient } from "./client.js";
+import { syncApplicationCommands } from "./deploy.js";
+import { rememberTrack } from "../music/autoplay.js";
+import { clearEmptyLeave, clearPlayerPanel, refreshPlayerPanel, scheduleEmptyLeave } from "./ui/panel.js";
+import { trackToSaved } from "../services/database.js";
+import { cleanLabel } from "../utils/format.js";
+import { errorMessage } from "../utils/errors.js";
+import { logger } from "../logger.js";
+
+const log = logger.child("events");
+
+function requesterIdOf(track: Track): string | undefined {
+  const requester = track.requester as { id?: unknown } | string | null | undefined;
+  if (!requester) return undefined;
+  if (typeof requester === "string") return requester;
+  return typeof requester.id === "string" ? requester.id : undefined;
+}
+
+async function onReady(ready: Client<true>, client: BotClient): Promise<void> {
+  log.info(`Logged in as ${ready.user.tag} (${ready.user.id})`);
+  try {
+    await client.lavalink.init({ id: ready.user.id, username: ready.user.username });
+  } catch (error) {
+    log.error(`Lavalink init failed: ${errorMessage(error)}`);
+  }
+  try {
+    ready.user.setPresence({
+      activities: [{ name: client.config.discord.status ?? "/play", type: ActivityType.Listening }],
+      status: "online",
+    });
+  } catch (error) {
+    log.warn(`Could not set presence: ${errorMessage(error)}`);
+  }
+  try {
+    await syncApplicationCommands(client);
+  } catch (error) {
+    log.error(`Could not register slash commands: ${errorMessage(error)}`);
+  }
+}
+
+async function onChannelDelete(channel: NonThreadGuildBasedChannel | { id: string; guild?: unknown; isDMBased?: () => boolean }, client: BotClient): Promise<void> {
+  if (typeof channel.isDMBased === "function" && channel.isDMBased()) return;
+  for (const player of [...client.lavalink.players.values()]) {
+    if (player.voiceChannelId === channel.id) {
+      log.info(`Voice channel ${channel.id} was deleted — destroying player ${player.guildId}`);
+      await player.destroy("ChannelDeleted", false).catch((error: unknown) => {
+        log.warn(`Destroy after channel delete failed: ${errorMessage(error)}`);
+      });
+      continue;
+    }
+    if (player.textChannelId === channel.id) {
+      player.textChannelId = null;
+      player.setData("panel", undefined);
+    }
+  }
+}
+
+async function onGuildDelete(guild: Guild, client: BotClient): Promise<void> {
+  const player = client.lavalink.getPlayer(guild.id);
+  if (!player) return;
+  log.info(`Removed from guild ${guild.id} — destroying player`);
+  clearEmptyLeave(client, guild.id);
+  await player.destroy("GuildDeleted", true).catch((error: unknown) => {
+    log.warn(`Destroy after guild delete failed: ${errorMessage(error)}`);
+  });
+}
+
+export function registerEvents(client: BotClient): void {
+  client.once(Events.ClientReady, (ready) => {
+    void onReady(ready, client);
+  });
+
+  client.on(Events.Raw, (data) => {
+    if (data && typeof data === "object" && "t" in (data as Record<string, unknown>)) {
+      void client.lavalink.sendRawData(data as never).catch((error: unknown) => {
+        log.debug(`sendRawData failed: ${errorMessage(error)}`);
+      });
+    }
+  });
+
+  client.on(Events.ChannelDelete, (channel) => {
+    void onChannelDelete(channel as NonThreadGuildBasedChannel, client).catch((error: unknown) => {
+      log.warn(`Channel delete handling failed: ${errorMessage(error)}`);
+    });
+  });
+
+  client.on(Events.GuildDelete, (guild) => {
+    void onGuildDelete(guild, client);
+  });
+
+  client.on(Events.Error, (error) => {
+    log.error(`Discord client error: ${errorMessage(error)}`);
+  });
+
+  client.rest.on("rateLimited", (info) => {
+    log.debug(`Rate limited on ${info.route} (timeout ${info.timeToReset}ms)`);
+  });
+
+  const manager = client.lavalink;
+
+  manager.on("trackStart", (player, track) => {
+    if (!track) return;
+    player.setData("skipVotes", []);
+    rememberTrack(player, track);
+    const requesterId = requesterIdOf(track);
+    if (requesterId && requesterId !== client.user?.id && requesterId !== "autoplay") {
+      try {
+        client.db.recordPlayed(requesterId, player.guildId, trackToSaved(track));
+      } catch (error) {
+        log.warn(`Could not record history: ${errorMessage(error)}`);
+      }
+    }
+    log.info(`Now playing "${track.info.title}" in guild ${player.guildId}`);
+    void refreshPlayerPanel(client, player).catch((error: unknown) => {
+      log.warn(`Panel refresh failed: ${errorMessage(error)}`);
+    });
+  });
+
+  manager.on("queueEnd", (player) => {
+    log.debug(`Queue ended in guild ${player.guildId}`);
+    void clearPlayerPanel(client, player, "Queue ended", "Add more music with `/play` — or turn on autoplay.")
+      .catch((error: unknown) => log.warn(`Queue end panel update failed: ${errorMessage(error)}`))
+      .finally(() => scheduleEmptyLeave(client, player));
+  });
+
+  manager.on("trackError", (player, track, payload) => {
+    const title = track ? cleanLabel(track.info.title, 60) : "unknown track";
+    const reason = payload?.exception?.message ?? "unknown error";
+    log.warn(`Track error in guild ${player.guildId} (${title}): ${reason}`);
+  });
+
+  manager.on("trackStuck", (player, track, payload) => {
+    const title = track ? cleanLabel(track.info.title, 60) : "unknown track";
+    log.warn(`Track stuck in guild ${player.guildId} (${title}) after ${payload?.thresholdMs ?? "?"}ms`);
+  });
+
+  manager.on("playerDestroy", (player) => {
+    clearEmptyLeave(client, player.guildId);
+  });
+
+  manager.nodeManager.on("connect", (node) => {
+    log.info(`Lavalink node "${node.id}" connected`);
+  });
+  manager.nodeManager.on("disconnect", (node, reason) => {
+    log.warn(`Lavalink node "${node.id}" disconnected: ${reason?.code ?? "unknown"} ${reason?.reason ?? ""}`.trim());
+  });
+  manager.nodeManager.on("reconnecting", (node) => {
+    log.warn(`Lavalink node "${node.id}" reconnecting…`);
+  });
+  manager.nodeManager.on("error", (node, error) => {
+    log.error(`Lavalink node "${node.id}" error: ${errorMessage(error)}`);
+  });
+}

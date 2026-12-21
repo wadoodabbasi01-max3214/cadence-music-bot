@@ -1,0 +1,95 @@
+server:
+  port: ${LAVALINK_PORT:2333}
+  address: 0.0.0.0
+  http2:
+    enabled: false
+
+plugins:
+  lavasrc:
+    providers:
+      - "ytsearch:%QUERY%"
+      - "ytmsearch:%QUERY%"
+      - "scsearch:%QUERY%"
+      - "spsearch:%QUERY%"
+      - "amsearch:%QUERY%"
+      - "dzsearch:%QUERY%"
+      - "ymsearch:%QUERY%"
+    sources:
+      spotify: true
+      applemusic: true
+      # LavaSrc 4.8+ refuses to boot if Deezer is enabled without an ARL key.
+      # Cadence still supports Deezer links through its built-in public API fallback.
+      deezer: false
+      yandexmusic: false
+      vkmusic: false
+      tidal: false
+      qobuz: false
+      ytmsearch: true
+      flowerytts: true
+      youtube: true
+      ytdlp: true
+      jiosaavn: false
+    spotify:
+      clientId: ${SPOTIFY_CLIENT_ID:}
+      clientSecret: ${SPOTIFY_CLIENT_SECRET:}
+      countryCode: ${SPOTIFY_COUNTRY:US}
+      playlistLoadLimit: 100000
+      albumLoadLimit: 100000
+      resolveArtistsInSearch: true
+      localFiles: false
+    applemusic:
+      countryCode: ${APPLE_MUSIC_COUNTRY:US}
+      mediaAPIToken: ${APPLE_MUSIC_TOKEN:}
+      playlistLoadLimit: 100000
+      albumLoadLimit: 100000
+    deezer:
+      arl: ${DEEZER_ARL:}
+      playlistLoadLimit: 100000
+      albumLoadLimit: 100000
+    ytdlp:
+      path: ${YTDLP_PATH:yt-dlp}
+    flowerytts:
+      voice: ${TTS_VOICE:default}
+      translate: false
+      silence: 0
+      speed: 1.0
+      audioFormat: "ogg_opus"
+    lyrics-sources:
+      spotify: true
+      # Deezer's lyrics provider also instantiates the Deezer client, which needs an ARL key.
+      deezer: false
+      youtube: true
+      yandexmusic: false
+      lrcLib: true
+  youtube:
+    enabled: true
+    allowSearch: true
+    clients:
+      - "MUSIC"
+      - "ANDROID_VR"
+      - "WEB"
+      - "WEBEMBEDDED"
+      - "IOS"
+
+lavalink:
+  pluginsDir: ./plugins
+  server:
+    password: ${LAVALINK_PASSWORD:youshallnotpass}
+    sources:
+      youtube: false
+      bandcamp: true
+      soundcloud: true
+      twitch: true
+      vimeo: true
+      http: true
+      local: false
+    frameBufferDurationMs: 5000
+    bufferDurationMs: 400
+    youtubeSearchEnabled: false
+    soundcloudSearchEnabled: true
+    gc-warnings: true
+
+logging:
+  level:
+    root: INFO
+    lavalink: INFO

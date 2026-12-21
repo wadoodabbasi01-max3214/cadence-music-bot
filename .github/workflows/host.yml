@@ -1,0 +1,77 @@
+name: Host Cadence 24/7
+
+on:
+  schedule:
+    - cron: "2 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cadence-host
+  cancel-in-progress: false
+
+jobs:
+  host:
+    name: Cadence host
+    runs-on: ubuntu-latest
+    timeout-minutes: 359
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Restore saved data (settings, favorites, playlists)
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: cadence-data-${{ github.run_id }}
+          restore-keys: |
+            cadence-data-
+
+      - name: Cache Lavalink and yt-dlp binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            lavalink/Lavalink.jar
+            lavalink/plugins
+            .tools/bin
+          key: cadence-binaries-${{ runner.os }}-${{ hashFiles('scripts/setup-lavalink.mjs') }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Download Lavalink and yt-dlp
+        run: npm run lavalink:setup
+
+      - name: Keep the repository active so the schedule stays enabled
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "chore: keep-alive $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push
+
+      - name: Run Cadence
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          NODE_ENV: production
+        run: bash scripts/host.sh
+
+      - name: Save data (settings, favorites, playlists)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: cadence-data-${{ github.run_id }}
