@@ -29,7 +29,7 @@ LAVALINK_SUPERVISOR_PID=$!
 PW="${LAVALINK_PASSWORD:-youshallnotpass}"
 ready=0
 for _ in $(seq 1 90); do
-  if curl -sf -m 2 -u "$PW:" -o /dev/null http://127.0.0.1:2333/version; then ready=1; break; fi
+  if curl -sf -m 2 -H "Authorization: $PW" -o /dev/null http://127.0.0.1:2333/version; then ready=1; break; fi
   if ! kill -0 "$LAVALINK_SUPERVISOR_PID" 2>/dev/null; then log "Lavalink supervisor stopped"; exit 1; fi
   sleep 2
 done
