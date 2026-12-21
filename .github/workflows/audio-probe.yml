@@ -32,29 +32,26 @@ jobs:
           echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list > /dev/null
           sudo apt-get update -qq && sudo apt-get install -y -qq cloudflare-warp
           echo "warp install exit=$?"
-          warp-cli --accept-tos registration new
-          warp-cli --accept-tos mode warp
-          warp-cli --accept-tos connect
-          sleep 10
-          warp-cli --accept-tos status
-          echo "--- after WARP (no proxy flags) ---"
-          echo "v4: $(curl -4 -s -m 10 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|warp)=' | tr '\n' ' ')"
-          echo "v6: $(curl -6 -s -m 10 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|warp)=' | tr '\n' ' ')"
-          .tools/bin/yt-dlp --no-warnings -f bestaudio -J -4 --js-runtimes node --extractor-args "youtube:player_client=tv_embedded,default" "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-w2.json 2> yt-w2.err
-          echo "== full-tunnel warp -4 exit=$?"
-          node -e "const j=JSON.parse(require('fs').readFileSync('yt-w2.json','utf8'));console.log('RESULT ext='+j.ext+' codec='+j.acodec+' hasUrl='+Boolean(j.url));const ip=new URL(j.url).searchParams.get('ip');console.log('url ip param',ip);require('fs').writeFileSync('stream-url.txt',j.url)" 2>&1 | tail -3
-          tail -c 350 yt-w2.err
-          echo "== fetch stream url via IPv4 right away"
-          URL=$(cat stream-url.txt)
-          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-          for i in 1 2 3 4 5 6 7 8; do
+          ok=""
+          for attempt in 1 2 3 4 5 6; do
+            warp-cli --accept-tos registration delete >/dev/null 2>&1
+            warp-cli --accept-tos registration new >/dev/null 2>&1
+            warp-cli --accept-tos mode warp >/dev/null 2>&1
+            warp-cli --accept-tos connect >/dev/null 2>&1
+            for i in $(seq 1 15); do
+              if curl -4 -s -m 5 https://www.cloudflare.com/cdn-cgi/trace | grep -q '^warp=on'; then break; fi
+              sleep 2
+            done
             ip=$(curl -4 -s -m 8 https://www.cloudflare.com/cdn-cgi/trace | grep '^ip=' | cut -d= -f2)
-            s1=$(curl -4 -s -m 12 -o /dev/null -w '%{http_code}' -A "$UA" "${URL}&range=0-11862014")
-            s2=$(curl -4 -s -m 12 -o /dev/null -w '%{http_code}' -H 'User-Agent:' -r 0-1000 "$URL")
-            s3=$(curl -4 -s -m 12 -o /dev/null -w '%{http_code}' -A 'Lavaplayer/2.2.7' "$URL&range=0-11862014")
-            echo "t$i ip=$ip range_param=$s1 range_header=$s2 lavaplayer_ua=$s3"
-            sleep 5
+            .tools/bin/yt-dlp -q --no-warnings -f bestaudio -J -4 --js-runtimes node --extractor-args "youtube:player_client=tv_embedded,default" "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-w2.json 2> yt-w2.err
+            code=$?
+            if [ "$code" = "0" ]; then ok="yes"; fi
+            echo "attempt=$attempt egress_ip=$ip extraction_exit=$code"
+            [ "$code" = "0" ] && break
+            sleep 3
           done
+          echo "WARP rotation result: $ok"
+          [ -n "$ok" ] || { echo "all attempts failed; last error:"; tail -c 400 yt-w2.err; exit 1; }
 
       - name: Probe Lavalink playback
         run: |
