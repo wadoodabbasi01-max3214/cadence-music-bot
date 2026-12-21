@@ -26,20 +26,13 @@ jobs:
         run: |
           set +e
           .tools/bin/yt-dlp --version
-          echo "== playback args with tv_embedded,default on the user's failing video"
-          .tools/bin/yt-dlp -q --no-warnings -f bestaudio -J --js-runtimes node --extractor-args "youtube:player_client=tv_embedded,default" "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-ok.json 2> yt-err.txt
-          echo "exit=$?"
-          tail -c 600 yt-err.txt
-          node -e "try{const j=JSON.parse(require('fs').readFileSync('yt-ok.json','utf8'));console.log('title',j.title,'ext',j.ext,'acodec',j.acodec,'hasUrl',Boolean(j.url),'size',j.filesize||j.filesize_approx);}catch(e){console.log('no json:',e.message)}" 2>&1 | tail -3
-          echo "== load args (search) with tv_embedded,default"
-          .tools/bin/yt-dlp -q --no-warnings --flat-playlist --skip-download -J --js-runtimes node --extractor-args "youtube:player_client=tv_embedded,default" "ytsearch:Aaj Koi Baat Ho Gayi" > yt2.json 2> yt2-err.txt
-          echo "exit=$?"
-          tail -c 400 yt2-err.txt
-          node -e "try{const j=JSON.parse(require('fs').readFileSync('yt2.json','utf8'));console.log('entries',j.entries?.length,'first',j.entries?.[0]?.title);}catch(e){console.log('no json:',e.message)}" 2>&1 | tail -3
-          echo "== default clients on the same video (for comparison)"
-          .tools/bin/yt-dlp -q --no-warnings -f bestaudio -J --js-runtimes node "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt3.json 2> yt3-err.txt
-          echo "exit=$?"
-          tail -c 400 yt3-err.txt
+          for client in android_vr tv web_safari ios mweb tv_simply web_embedded web_music android_music ios_music web_creator web tv_embedded android; do
+            rm -f yt-c.json yt-c.err
+            .tools/bin/yt-dlp -q --no-warnings -f bestaudio -J --js-runtimes node --extractor-args "youtube:player_client=$client" "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-c.json 2> yt-c.err
+            code=$?
+            summary=$(node -e "try{const j=JSON.parse(require('fs').readFileSync('yt-c.json','utf8'));console.log('OK ext='+j.ext+' codec='+j.acodec+' hasUrl='+Boolean(j.url));}catch(e){console.log('nojson')}" 2>/dev/null)
+            echo "client=$client exit=$code $summary $(grep -o -m1 'Sign in to confirm[^.]*' yt-c.err | head -c 60) $(grep -o -m1 'Requested format is not available' yt-c.err)"
+          done
 
       - name: Probe Lavalink playback
         run: |
