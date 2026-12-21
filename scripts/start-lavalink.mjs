@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { findJava, ROOT } from "./java.mjs";
@@ -36,6 +36,34 @@ env.TMP = engineTmp;
 const bundledYtDlp = path.join(ROOT, ".tools", "bin", isWindows ? "yt-dlp.exe" : "yt-dlp");
 if (!env.YTDLP_PATH && fs.existsSync(bundledYtDlp)) {
   env.YTDLP_PATH = bundledYtDlp;
+}
+
+// On Windows, a .cmd launcher is run through cmd.exe by Java, and cmd.exe
+// splits arguments at '&' — so URLs like "...watch?v=X&list=Y" break. Prefer
+// the compiled shim (scripts/ytdlp.cs, built with the csc.exe that ships with
+// Windows) whenever yt-dlp would otherwise go through the .cmd wrapper.
+function ensureYtdlpShim() {
+  if (!isWindows) return null;
+  const source = path.join(ROOT, "scripts", "ytdlp.cs");
+  const exe = path.join(ROOT, "scripts", "ytdlp.exe");
+  if (!fs.existsSync(source)) return null;
+  if (fs.existsSync(exe) && fs.statSync(exe).mtimeMs >= fs.statSync(source).mtimeMs) return exe;
+  const csc = [
+    "C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe",
+    "C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe",
+  ].find((candidate) => fs.existsSync(candidate));
+  if (!csc) return null;
+  const result = spawnSync(csc, ["/nologo", "/target:exe", `/out:${exe}`, source], { windowsHide: true, stdio: "ignore" });
+  if (result.status === 0 && fs.existsSync(exe)) {
+    console.log(`Built yt-dlp shim: ${exe}`);
+    return exe;
+  }
+  console.error("Could not build the yt-dlp shim; falling back to ytdlp.cmd.");
+  return null;
+}
+
+if (isWindows && (!env.YTDLP_PATH || /ytdlp\.cmd$/i.test(env.YTDLP_PATH))) {
+  env.YTDLP_PATH = ensureYtdlpShim() ?? env.YTDLP_PATH ?? path.join(ROOT, "scripts", "ytdlp.cmd");
 }
 
 console.log(`Starting Lavalink with ${java.path} (Java ${java.major})`);

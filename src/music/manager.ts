@@ -15,6 +15,9 @@ export function createLavalinkManager(client: BotClient): LavalinkManager {
         secure: client.config.lavalink.secure,
         retryAmount: client.config.lavalink.retryAmount,
         retryDelay: client.config.lavalink.retryDelayMs,
+        // yt-dlp lookups (especially YouTube mixes and long searches) can take
+        // longer than the client's 10s default; don't abort mid-load.
+        requestSignalTimeoutMS: 60_000,
       },
     ],
     sendToShard: (guildId, payload) => {

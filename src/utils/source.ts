@@ -88,6 +88,33 @@ export interface BuildQueryResult {
   explicitPrefix: boolean;
 }
 
+// YouTube share links carry tracking and playlist parameters (?si=...&list=...&t=...)
+// that change nothing about which track plays. Keeping only the identifying
+// parameter keeps resolution deterministic and avoids engines that mishandle
+// URLs containing '&' (cmd.exe splits them into separate commands on Windows).
+export function normalizeYoutubeUrl(raw: string): string {
+  try {
+    const url = new URL(raw.trim());
+    const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+    const keep = (key: string) => {
+      const value = url.searchParams.get(key);
+      url.search = "";
+      if (value) url.searchParams.set(key, value);
+    };
+    if (host === "youtu.be") {
+      url.search = "";
+    } else if (host.endsWith("youtube.com") || host === "youtube-nocookie.com") {
+      if (url.pathname === "/watch") keep("v");
+      else if (url.pathname === "/playlist") keep("list");
+      else url.search = "";
+    }
+    return url.toString();
+  } catch {
+    return raw.trim();
+  }
+}
+
+
 export function buildSearchQuery(
   rawQuery: string,
   preferredSource: SearchSource = "auto",
@@ -106,10 +133,11 @@ export function buildSearchQuery(
     return { query: normalized, isUrl: false, platform: "other", source: fallbackSource, explicitPrefix: true };
   }
   if (isUrl(query)) {
+    const platform = detectPlatform(query);
     return {
-      query,
+      query: platform === "youtube" ? normalizeYoutubeUrl(query) : query,
       isUrl: true,
-      platform: detectPlatform(query),
+      platform,
       source: fallbackSource,
       explicitPrefix: false,
     };
