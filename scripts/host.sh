@@ -46,6 +46,7 @@ BOT_LOG="bot-host.log"
 
 # Bot supervisor: restart on crashes, stop on clean exit, repeated failure or time limit.
 attempt=0
+FINAL_CODE=0
 while true; do
   attempt=$((attempt + 1))
   timeout --signal=TERM "${DURATION_S}s" node dist/index.js 2>&1 | tee -a "$BOT_LOG"
@@ -55,8 +56,13 @@ while true; do
     log "session time limit reached (${DURATION_MIN}m) - exiting so state can be saved"
     break
   fi
-  if [ "$code" -eq 0 ] || [ "$attempt" -ge 30 ]; then break; fi
+  if [ "$code" -eq 0 ] || [ "$attempt" -ge 30 ]; then
+    FINAL_CODE=$code
+    break
+  fi
   sleep 10
 done
 
-cleanup
+if [ -n "${LAVALINK_SUPERVISOR_PID:-}" ]; then kill "$LAVALINK_SUPERVISOR_PID" 2>/dev/null; fi
+pkill -f 'Lavalink.jar' 2>/dev/null
+exit "$FINAL_CODE"
