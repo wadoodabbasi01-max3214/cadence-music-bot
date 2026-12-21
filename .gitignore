@@ -11,3 +11,4 @@ coverage/
 *.log
 lavalink.pid
 .host/
+lavalink/tmp/
