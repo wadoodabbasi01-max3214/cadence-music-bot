@@ -28,7 +28,7 @@ export const SEARCH_SOURCE_CHOICES: { name: string; value: SearchSource }[] = [
 
 const SOURCE_PREFIXES: Record<Exclude<SearchSource, "auto">, string> = {
   youtube: "ytsearch",
-  youtube_music: "ytmsearch",
+  youtube_music: "ytsearch",
   soundcloud: "scsearch",
   spotify: "spsearch",
   apple_music: "amsearch",
@@ -101,7 +101,9 @@ export function buildSearchQuery(
     return { query, isUrl: false, platform: "other", source: fallbackSource, explicitPrefix: true };
   }
   if (KNOWN_QUERY_PREFIX.test(query)) {
-    return { query, isUrl: false, platform: "other", source: fallbackSource, explicitPrefix: true };
+    // YouTube Music search was removed with the youtube-source plugin; yt-dlp serves ytsearch.
+    const normalized = query.replace(/^ytmsearch:/i, "ytsearch:");
+    return { query: normalized, isUrl: false, platform: "other", source: fallbackSource, explicitPrefix: true };
   }
   if (isUrl(query)) {
     return {

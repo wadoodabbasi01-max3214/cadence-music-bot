@@ -12,14 +12,11 @@ RUN pip3 install --no-cache-dir --break-system-packages yt-dlp
 WORKDIR /opt/lavalink
 
 ARG LAVALINK_VERSION=4.3.0
-ARG YOUTUBE_PLUGIN_VERSION=1.18.2
 ARG LAVASRC_VERSION=4.8.3
 
 RUN curl -fsSL -o Lavalink.jar \
       "https://github.com/lavalink-devs/Lavalink/releases/download/${LAVALINK_VERSION}/Lavalink.jar" \
     && mkdir -p plugins \
-    && curl -fsSL -o "plugins/youtube-plugin-${YOUTUBE_PLUGIN_VERSION}.jar" \
-      "https://github.com/lavalink-devs/youtube-source/releases/download/${YOUTUBE_PLUGIN_VERSION}/youtube-plugin-${YOUTUBE_PLUGIN_VERSION}.jar" \
     && curl -fsSL -o "plugins/lavasrc-plugin-${LAVASRC_VERSION}.jar" \
       "https://github.com/topi314/LavaSrc/releases/download/${LAVASRC_VERSION}/lavasrc-plugin-${LAVASRC_VERSION}.jar"
 

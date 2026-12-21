@@ -99,7 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const token = reader.text("DISCORD_TOKEN");
   if (!token) reader.errors.push("DISCORD_TOKEN is required");
 
-  const searchPlatformValue = reader.text("DEFAULT_SEARCH_PLATFORM", "ytmsearch") ?? "ytmsearch";
+  const searchPlatformValue = reader.text("DEFAULT_SEARCH_PLATFORM", "ytsearch") ?? "ytsearch";
   if (!(SEARCH_PLATFORMS as readonly string[]).includes(searchPlatformValue)) {
     reader.errors.push(`DEFAULT_SEARCH_PLATFORM must be one of: ${SEARCH_PLATFORMS.join(", ")}`);
   }
@@ -144,7 +144,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     },
     defaultSearchPlatform: (SEARCH_PLATFORMS as readonly string[]).includes(searchPlatformValue)
       ? (searchPlatformValue as SearchPlatform)
-      : "ytmsearch",
+      : "ytsearch",
     embedColor,
     dataDir: path.resolve(process.cwd(), dataDirValue),
     logLevel: logLevelValue as AppConfig["logLevel"],

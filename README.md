@@ -59,7 +59,7 @@ All settings live in `.env` (see `.env.example` for the full annotated list).
 | `DISCORD_TOKEN` | — | **Required.** Bot token. |
 | `DISCORD_CLIENT_ID` | auto | Application ID for `/invite` and deploy script. |
 | `DISCORD_DEV_GUILD_ID` | empty | Register commands to one guild instantly. |
-| `DEFAULT_SEARCH_PLATFORM` | `ytmsearch` | Default backend for plain-text searches. |
+| `DEFAULT_SEARCH_PLATFORM` | `ytsearch` | Default backend for plain-text searches. |
 | `LAVALINK_HOST` / `LAVALINK_PORT` / `LAVALINK_PASSWORD` | `127.0.0.1` / `2333` / `youshallnotpass` | Lavalink connection. |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | empty | Enables direct Spotify resolving/playlists in LavaSrc. |
 | `APPLE_MUSIC_TOKEN` / `APPLE_MUSIC_COUNTRY` | empty / `US` | Optional Apple Music media API token. |
