@@ -162,6 +162,10 @@ process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 log("starting Cadence (local host)");
+if (!env.DISCORD_TOKEN && !fileEnv.DISCORD_TOKEN) {
+  log("DISCORD_TOKEN is empty in .env - put your bot token in the .env file; Cadence will start automatically within 5s.");
+  process.exit(0);
+}
 port = await pickFreePort();
 env.LAVALINK_PORT = String(port);
 log(`music engine port ${port}`);
