@@ -89,16 +89,54 @@ static class YtdlpShim
         return null;
     }
 
+    static string FindNode()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("cmd.exe", "/c where node")
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                CreateNoWindow = true,
+            };
+            using (var process = Process.Start(psi))
+            {
+                string output = process.StandardOutput.ReadToEnd();
+                process.WaitForExit();
+                foreach (string line in output.Split('\n'))
+                {
+                    string trimmed = line.Trim();
+                    if (trimmed.EndsWith("node.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(trimmed))
+                        return trimmed;
+                }
+            }
+        }
+        catch
+        {
+            // no node on PATH
+        }
+        return null;
+    }
+
     static int Main(string[] args)
     {
         string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
         string zipapp = Path.Combine(root, ".tools", "yt-dlp-py");
         string standalone = Path.Combine(root, ".tools", "bin", "yt-dlp.exe");
+        string wrapper = Path.Combine(root, "scripts", "ytdlp-run.mjs");
 
         string program;
         List<string> leading = new List<string>();
         string python = FindPython();
-        if (python != null && File.Exists(zipapp))
+        string node = FindNode();
+        if (node != null && File.Exists(wrapper))
+        {
+            // scripts/ytdlp-run.mjs caches lookups and warms playback so the
+            // engine never waits 5-16s for yt-dlp when a track starts.
+            program = node;
+            leading.Add(wrapper);
+        }
+        else if (python != null && File.Exists(zipapp))
         {
             program = python;
             leading.Add(zipapp);

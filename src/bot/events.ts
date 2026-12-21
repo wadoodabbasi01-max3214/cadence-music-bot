@@ -3,6 +3,7 @@ import type { Track } from "lavalink-client";
 import type { BotClient } from "./client.js";
 import { syncApplicationCommands } from "./deploy.js";
 import { rememberTrack } from "../music/autoplay.js";
+import { warmPlayback } from "../music/prefetch.js";
 import { resolveSendableChannel } from "../music/controller.js";
 import { errorEmbed } from "./ui/embeds.js";
 import { clearEmptyLeave, clearPlayerPanel, refreshPlayerPanel, scheduleEmptyLeave } from "./ui/panel.js";
@@ -122,6 +123,7 @@ export function registerEvents(client: BotClient): void {
       }
     }
     log.info(`Now playing "${track.info.title}" in guild ${player.guildId}`);
+    warmPlayback(player.queue.tracks[0]?.info?.uri);
     void refreshPlayerPanel(client, player).catch((error: unknown) => {
       log.warn(`Panel refresh failed: ${errorMessage(error)}`);
     });

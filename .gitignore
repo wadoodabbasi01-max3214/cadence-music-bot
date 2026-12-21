@@ -11,5 +11,6 @@ coverage/
 *.log
 lavalink.pid
 .host/
+.cache/
 lavalink/tmp/
 scripts/ytdlp.exe

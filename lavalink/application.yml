@@ -62,7 +62,7 @@ plugins:
         - "--js-runtimes"
         - "node"
         - "--extractor-args"
-        - "youtube:player_client=tv_embedded,default"
+        - "youtube:player_client=tv_embedded,default,android_vr,web_embedded"
       customPlaybackArgs:
         - "-q"
         - "--no-warnings"
@@ -73,7 +73,7 @@ plugins:
         - "--js-runtimes"
         - "node"
         - "--extractor-args"
-        - "youtube:player_client=tv_embedded,default"
+        - "youtube:player_client=tv_embedded,default,android_vr,web_embedded"
     flowerytts:
       voice: ${TTS_VOICE:default}
       translate: false

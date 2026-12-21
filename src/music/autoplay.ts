@@ -1,6 +1,7 @@
 import type { LavalinkManager, Player, SearchResult, Track } from "lavalink-client";
 import { normalizeText } from "../utils/format.js";
 import { searchTracks } from "./search.js";
+import { warmPlayback } from "./prefetch.js";
 
 const RECENT_KEY = "recentTrackUris";
 const MAX_RECENT = 60;
@@ -71,5 +72,6 @@ export function createAutoPlayFunction(manager: LavalinkManager, requester: unkn
     const tracks = await findAutoplayTracks(manager, lastTrack, recent, requester);
     if (tracks.length === 0) return;
     player.queue.add(tracks);
+    warmPlayback(tracks[0]?.info.uri);
   };
 }

@@ -66,6 +66,18 @@ if (isWindows && (!env.YTDLP_PATH || /ytdlp\.cmd$/i.test(env.YTDLP_PATH))) {
   env.YTDLP_PATH = ensureYtdlpShim() ?? env.YTDLP_PATH ?? path.join(ROOT, "scripts", "ytdlp.cmd");
 }
 
+// On Linux/macOS point the engine at the cache wrapper (ytdlp-run.mjs) so
+// playback lookups are instant there too.
+if (!isWindows && fs.existsSync(path.join(ROOT, "scripts", "ytdlp-run.sh"))) {
+  const wrapper = path.join(ROOT, "scripts", "ytdlp-run.sh");
+  try {
+    fs.chmodSync(wrapper, 0o755);
+  } catch {
+    // best effort
+  }
+  env.YTDLP_PATH = wrapper;
+}
+
 console.log(`Starting Lavalink with ${java.path} (Java ${java.major})`);
 console.log(`Lavalink directory: ${LAVALINK_DIR}`);
 
