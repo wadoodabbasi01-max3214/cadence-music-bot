@@ -50,6 +50,8 @@ plugins:
       path: ${YTDLP_PATH:yt-dlp}
       # yt-dlp 2026.x only enables deno for YouTube's JS challenges by default.
       # Passing the args explicitly keeps the LavaSrc defaults and enables the Node runtime.
+      # tv_embedded is tried first because YouTube's default web clients demand a sign-in
+      # ("confirm you're not a bot") for many videos; default stays as the fallback.
       customLoadArgs:
         - "-q"
         - "--no-warnings"
@@ -58,6 +60,8 @@ plugins:
         - "-J"
         - "--js-runtimes"
         - "node"
+        - "--extractor-args"
+        - "youtube:player_client=tv_embedded,default"
       customPlaybackArgs:
         - "-q"
         - "--no-warnings"
@@ -66,6 +70,8 @@ plugins:
         - "-J"
         - "--js-runtimes"
         - "node"
+        - "--extractor-args"
+        - "youtube:player_client=tv_embedded,default"
     flowerytts:
       voice: ${TTS_VOICE:default}
       translate: false
