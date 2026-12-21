@@ -25,9 +25,9 @@ export function buildAutoplayQueries(track: Track): string[] {
   if ((track.info.sourceName ?? "").toLowerCase() === "youtube" && track.info.identifier) {
     queries.push(`https://www.youtube.com/watch?v=${track.info.identifier}&list=RD${track.info.identifier}`);
   }
-  queries.push(`ytmsearch:${title} ${author}`.trim());
-  if (author) queries.push(`ytmsearch:${author} radio`.trim());
-  queries.push(`ytmsearch:${title} similar songs`.trim());
+  queries.push(`ytsearch:${title} ${author}`.trim());
+  if (author) queries.push(`ytsearch:${author} radio`.trim());
+  queries.push(`ytsearch:${title} similar songs`.trim());
   return [...new Set(queries)];
 }
 

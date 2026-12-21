@@ -126,7 +126,7 @@ async function resolveViaFallback(
   if (!listing || listing.tracks.length === 0) return null;
 
   const found = await mapWithConcurrency(listing.tracks, 4, async (item) =>
-    firstSearchHit(manager, `ytmsearch:${item.title} ${item.artist}`, requester),
+    firstSearchHit(manager, `ytsearch:${item.title} ${item.artist}`, requester),
   );
   const tracks = found.filter((track): track is Track => Boolean(track));
   if (tracks.length === 0) return null;
@@ -145,7 +145,7 @@ async function resolveViaFallback(
           }
         : undefined,
     loadType: "fallback",
-    note: `Resolved ${platformName} metadata and matched ${tracks.length} track${tracks.length === 1 ? "" : "s"} on YouTube Music.`,
+    note: `Resolved ${platformName} metadata and matched ${tracks.length} track${tracks.length === 1 ? "" : "s"} on YouTube.`,
     queryUsed: `fallback:${platform}`,
     isSearch: false,
   };
@@ -166,12 +166,12 @@ export async function resolveTracks(
   const attempts: string[] = [built.query];
 
   if (!built.isUrl && !built.explicitPrefix) {
-    // YouTube Music search is the most reliable fallback when a preferred source is
+    // yt-dlp's ytsearch is the most reliable fallback when a preferred source is
     // unavailable (for example Spotify without API credentials).
-    if (built.source !== "youtube_music") attempts.push(`ytmsearch:${input}`);
+    if (built.source !== "youtube" && built.source !== "youtube_music") attempts.push(`ytsearch:${input}`);
   } else if (built.explicitPrefix && !/^ftts:\/\//i.test(input)) {
-    const fallbackAttempt = `ytmsearch:${stripQueryPrefix(input) || input}`;
-    if (!built.query.toLowerCase().startsWith("ytmsearch:") && !attempts.includes(fallbackAttempt)) {
+    const fallbackAttempt = `ytsearch:${stripQueryPrefix(input) || input}`;
+    if (!built.query.toLowerCase().startsWith("ytsearch:") && !attempts.includes(fallbackAttempt)) {
       attempts.push(fallbackAttempt);
     }
   }
@@ -214,8 +214,9 @@ export async function resolveTracks(
     throw new UserError(`Could not load that track. The music source returned an error: ${lastErrorText.slice(0, 180)}`);
   }
   if (built.isUrl && lastLoadType === "error") {
+    const detail = lastErrorText ? ` (source said: ${lastErrorText.slice(0, 180)})` : "";
     throw new UserError(
-      "I couldn't load that link. It may be private, region-locked, unsupported, or the source is temporarily unavailable.",
+      `I couldn't load that link. It may be private, region-locked, unsupported, or the source is temporarily unavailable.${detail}`,
     );
   }
   const hint =

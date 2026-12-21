@@ -8,7 +8,6 @@ plugins:
   lavasrc:
     providers:
       - "ytsearch:%QUERY%"
-      - "ytmsearch:%QUERY%"
       - "scsearch:%QUERY%"
       - "spsearch:%QUERY%"
       - "amsearch:%QUERY%"
@@ -24,9 +23,10 @@ plugins:
       vkmusic: false
       tidal: false
       qobuz: false
-      ytmsearch: true
       flowerytts: true
-      youtube: true
+      # YouTube goes through yt-dlp instead of the youtube-source plugin, which
+      # YouTube blocks on data-centre IPs such as GitHub Actions runners.
+      youtube: false
       ytdlp: true
       jiosaavn: false
     spotify:
@@ -76,18 +76,9 @@ plugins:
       spotify: true
       # Deezer's lyrics provider also instantiates the Deezer client, which needs an ARL key.
       deezer: false
-      youtube: true
+      youtube: false
       yandexmusic: false
       lrcLib: true
-  youtube:
-    enabled: true
-    allowSearch: true
-    clients:
-      - "MUSIC"
-      - "ANDROID_VR"
-      - "WEB"
-      - "WEBEMBEDDED"
-      - "IOS"
 
 lavalink:
   pluginsDir: ./plugins

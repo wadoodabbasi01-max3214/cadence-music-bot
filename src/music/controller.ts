@@ -188,7 +188,7 @@ function savedTrackQuery(track: SavedTrack): string {
   if (isUrl(track.uri) && !["spotify", "applemusic", "deezer"].includes(source)) {
     return track.uri;
   }
-  return `ytmsearch:${track.title} ${track.author}`;
+  return `ytsearch:${track.title} ${track.author}`;
 }
 
 export async function resolveSavedTracks(

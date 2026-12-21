@@ -6,7 +6,6 @@ import { ROOT } from "./java.mjs";
 
 export const VERSIONS = {
   lavalink: "4.3.0",
-  youtubePlugin: "1.18.2",
   lavasrc: "4.8.3",
   ytDlp: "latest",
 };
@@ -72,11 +71,6 @@ async function main() {
       url: `https://github.com/lavalink-devs/Lavalink/releases/download/${VERSIONS.lavalink}/Lavalink.jar`,
       dest: path.join(LAVALINK_DIR, "Lavalink.jar"),
       minBytes: 1_000_000,
-    },
-    {
-      url: `https://github.com/lavalink-devs/youtube-source/releases/download/${VERSIONS.youtubePlugin}/youtube-plugin-${VERSIONS.youtubePlugin}.jar`,
-      dest: path.join(LAVALINK_DIR, "plugins", `youtube-plugin-${VERSIONS.youtubePlugin}.jar`),
-      minBytes: 100_000,
     },
     {
       url: `https://github.com/topi314/LavaSrc/releases/download/${VERSIONS.lavasrc}/lavasrc-plugin-${VERSIONS.lavasrc}.jar`,
