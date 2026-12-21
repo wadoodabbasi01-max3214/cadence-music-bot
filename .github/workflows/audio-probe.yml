@@ -1,0 +1,90 @@
+name: Audio probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Download Lavalink and yt-dlp
+        run: npm run lavalink:setup
+
+      - name: Probe yt-dlp
+        run: |
+          set +e
+          .tools/bin/yt-dlp --version
+          echo "== playback args with tv_embedded,default on the user's failing video"
+          .tools/bin/yt-dlp -q --no-warnings -f bestaudio -J --js-runtimes node --extractor-args "youtube:player_client=tv_embedded,default" "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-ok.json 2> yt-err.txt
+          echo "exit=$?"
+          tail -c 600 yt-err.txt
+          node -e "try{const j=JSON.parse(require('fs').readFileSync('yt-ok.json','utf8'));console.log('title',j.title,'ext',j.ext,'acodec',j.acodec,'hasUrl',Boolean(j.url),'size',j.filesize||j.filesize_approx);}catch(e){console.log('no json:',e.message)}" 2>&1 | tail -3
+          echo "== load args (search) with tv_embedded,default"
+          .tools/bin/yt-dlp -q --no-warnings --flat-playlist --skip-download -J --js-runtimes node --extractor-args "youtube:player_client=tv_embedded,default" "ytsearch:Aaj Koi Baat Ho Gayi" > yt2.json 2> yt2-err.txt
+          echo "exit=$?"
+          tail -c 400 yt2-err.txt
+          node -e "try{const j=JSON.parse(require('fs').readFileSync('yt2.json','utf8'));console.log('entries',j.entries?.length,'first',j.entries?.[0]?.title);}catch(e){console.log('no json:',e.message)}" 2>&1 | tail -3
+          echo "== default clients on the same video (for comparison)"
+          .tools/bin/yt-dlp -q --no-warnings -f bestaudio -J --js-runtimes node "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt3.json 2> yt3-err.txt
+          echo "exit=$?"
+          tail -c 400 yt3-err.txt
+
+      - name: Probe Lavalink playback
+        run: |
+          cat > probe.mjs <<'EOF'
+          const base = "http://127.0.0.1:2333";
+          const password = "youshallnotpass";
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          for (let i = 0; i < 60; i++) {
+            try { const r = await fetch(`${base}/version`, { headers: { Authorization: password } }); if (r.ok) break; } catch {}
+            await wait(1000);
+          }
+          const ws = new WebSocket("ws://127.0.0.1:2333/v4/websocket", {
+            headers: { Authorization: password, "User-Id": "1584597043840688160", "Client-Name": "cadence-probe" },
+          });
+          let sessionId;
+          const ready = new Promise((res) => {
+            ws.addEventListener("message", (ev) => {
+              const msg = JSON.parse(ev.data);
+              if (msg.op === "ready") { sessionId = msg.sessionId; res(); }
+              if (msg.op === "event") {
+                console.log("EVENT", msg.type, msg.reason ?? "", msg.exception?.message ?? "", msg.exception?.cause ?? "", msg.track?.info?.title ?? "");
+              }
+            });
+          });
+          await new Promise((res, rej) => { ws.addEventListener("open", res); ws.addEventListener("error", rej); });
+          await ready;
+          for (const query of ["ytsearch:Ranjish Hi Sahi Mehdi Hassan", "https://www.youtube.com/watch?v=Xc6uwbXpmUY"]) {
+            console.log("=== query", query);
+            const lr = await (await fetch(`${base}/v4/loadtracks?identifier=${encodeURIComponent(query)}`, { headers: { Authorization: password } })).json();
+            console.log("loadType", lr.loadType, JSON.stringify(lr.data?.message ?? lr.exception?.message ?? (lr.loadType === "search" ? lr.data[0]?.info?.title : lr.data?.info?.title ?? lr.data?.tracks?.length ?? "")).slice(0, 300));
+            const track = lr.loadType === "playlist" ? lr.data.tracks[0] : lr.loadType === "search" ? lr.data[0] : lr.data;
+            if (!track?.encoded) continue;
+            console.log("track", track.info.title, track.info.sourceName, track.info.uri);
+            const r = await fetch(`${base}/v4/sessions/${sessionId}/players/1572269609883533432`, {
+              method: "PATCH",
+              headers: { Authorization: password, "Content-Type": "application/json" },
+              body: JSON.stringify({ track: { encoded: track.encoded } }),
+            });
+            console.log("PATCH", r.status);
+            await wait(8000);
+          }
+          ws.close();
+          process.exit(0);
+          EOF
+          npm run --silent lavalink:start > lavalink-probe.log 2>&1 &
+          node probe.mjs
+          echo "----- lavalink log -----"
+          grep -i -E "TrackException|yt-dlp|Failed|ERROR|WARN|Caused by" lavalink-probe.log | cut -c1-300 | tail -40
