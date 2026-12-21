@@ -23,6 +23,15 @@ if (!java) {
 const memory = process.env.LAVALINK_MEMORY ?? "512m";
 const env = { ...process.env };
 
+// yt-dlp ships as a PyInstaller binary that unpacks itself into %TEMP% on every
+// run. When the system temp folder is not writable (sandboxed shells, locked-down
+// accounts) it dies with "Failed to create parent directory structure" before it
+// even starts, so give the engine a temp folder we know is writable.
+const engineTmp = path.join(LAVALINK_DIR, "tmp");
+fs.mkdirSync(engineTmp, { recursive: true });
+env.TEMP = engineTmp;
+env.TMP = engineTmp;
+
 // Prefer the project-local yt-dlp installed by `npm run lavalink:setup`.
 const bundledYtDlp = path.join(ROOT, ".tools", "bin", isWindows ? "yt-dlp.exe" : "yt-dlp");
 if (!env.YTDLP_PATH && fs.existsSync(bundledYtDlp)) {
