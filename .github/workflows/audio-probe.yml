@@ -45,9 +45,16 @@ jobs:
           node -e "const j=JSON.parse(require('fs').readFileSync('yt-w2.json','utf8'));console.log('RESULT ext='+j.ext+' codec='+j.acodec+' hasUrl='+Boolean(j.url));const ip=new URL(j.url).searchParams.get('ip');console.log('url ip param',ip);require('fs').writeFileSync('stream-url.txt',j.url)" 2>&1 | tail -3
           tail -c 350 yt-w2.err
           echo "== fetch stream url via IPv4 right away"
-          curl -4 -s -m 15 -r 0-1023 -o /dev/null -w 'stream http=%{http_code} size=%{size_download}\n' "$(cat stream-url.txt)"
-          sleep 3
-          curl -4 -s -m 15 -r 0-1023 -o /dev/null -w 'stream again http=%{http_code} size=%{size_download}\n' "$(cat stream-url.txt)"
+          URL=$(cat stream-url.txt)
+          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          for i in 1 2 3 4 5 6 7 8; do
+            ip=$(curl -4 -s -m 8 https://www.cloudflare.com/cdn-cgi/trace | grep '^ip=' | cut -d= -f2)
+            s1=$(curl -4 -s -m 12 -o /dev/null -w '%{http_code}' -A "$UA" "${URL}&range=0-11862014")
+            s2=$(curl -4 -s -m 12 -o /dev/null -w '%{http_code}' -H 'User-Agent:' -r 0-1000 "$URL")
+            s3=$(curl -4 -s -m 12 -o /dev/null -w '%{http_code}' -A 'Lavaplayer/2.2.7' "$URL&range=0-11862014")
+            echo "t$i ip=$ip range_param=$s1 range_header=$s2 lavaplayer_ua=$s3"
+            sleep 5
+          done
 
       - name: Probe Lavalink playback
         run: |
