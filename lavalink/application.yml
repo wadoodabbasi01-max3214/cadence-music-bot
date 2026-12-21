@@ -48,6 +48,24 @@ plugins:
       albumLoadLimit: 100000
     ytdlp:
       path: ${YTDLP_PATH:yt-dlp}
+      # yt-dlp 2026.x only enables deno for YouTube's JS challenges by default.
+      # Passing the args explicitly keeps the LavaSrc defaults and enables the Node runtime.
+      customLoadArgs:
+        - "-q"
+        - "--no-warnings"
+        - "--flat-playlist"
+        - "--skip-download"
+        - "-J"
+        - "--js-runtimes"
+        - "node"
+      customPlaybackArgs:
+        - "-q"
+        - "--no-warnings"
+        - "-f"
+        - "bestaudio"
+        - "-J"
+        - "--js-runtimes"
+        - "node"
     flowerytts:
       voice: ${TTS_VOICE:default}
       translate: false

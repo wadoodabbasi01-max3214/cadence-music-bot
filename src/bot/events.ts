@@ -3,6 +3,8 @@ import type { Track } from "lavalink-client";
 import type { BotClient } from "./client.js";
 import { syncApplicationCommands } from "./deploy.js";
 import { rememberTrack } from "../music/autoplay.js";
+import { resolveSendableChannel } from "../music/controller.js";
+import { errorEmbed } from "./ui/embeds.js";
 import { clearEmptyLeave, clearPlayerPanel, refreshPlayerPanel, scheduleEmptyLeave } from "./ui/panel.js";
 import { trackToSaved } from "../services/database.js";
 import { cleanLabel } from "../utils/format.js";
@@ -10,6 +12,13 @@ import { errorMessage } from "../utils/errors.js";
 import { logger } from "../logger.js";
 
 const log = logger.child("events");
+
+const TRACK_ERROR_NOTICE_MS = 10_000;
+const lastTrackErrorNotice = new Map<string, number>();
+
+function clearTrackErrorNotice(guildId: string): void {
+  lastTrackErrorNotice.delete(guildId);
+}
 
 function requesterIdOf(track: Track): string | undefined {
   const requester = track.requester as { id?: unknown } | string | null | undefined;
@@ -129,6 +138,17 @@ export function registerEvents(client: BotClient): void {
     const title = track ? cleanLabel(track.info.title, 60) : "unknown track";
     const reason = payload?.exception?.message ?? "unknown error";
     log.warn(`Track error in guild ${player.guildId} (${title}): ${reason}`);
+    const now = Date.now();
+    if (now - (lastTrackErrorNotice.get(player.guildId) ?? 0) < TRACK_ERROR_NOTICE_MS) return;
+    lastTrackErrorNotice.set(player.guildId, now);
+    void resolveSendableChannel(client, player.textChannelId)
+      .then((channel) => {
+        if (!channel) return;
+        return channel.send({
+          embeds: [errorEmbed(`Couldn't play **${title}**: ${cleanLabel(reason, 200)}`, "Track failed")],
+        });
+      })
+      .catch((error: unknown) => log.warn(`Could not report track error: ${errorMessage(error)}`));
   });
 
   manager.on("trackStuck", (player, track, payload) => {
@@ -136,8 +156,13 @@ export function registerEvents(client: BotClient): void {
     log.warn(`Track stuck in guild ${player.guildId} (${title}) after ${payload?.thresholdMs ?? "?"}ms`);
   });
 
-  manager.on("playerDestroy", (player) => {
+  manager.on("playerDestroy", (player, reason) => {
     clearEmptyLeave(client, player.guildId);
+    clearTrackErrorNotice(player.guildId);
+    if (reason === "TrackErrorMaxTracksErroredPerTime" || reason === "TrackStuckMaxTracksStuckPerTime") {
+      void clearPlayerPanel(client, player, "Playback stopped", "Tracks kept failing to play, so I left the voice channel. Use `/play` to try again.")
+        .catch((error: unknown) => log.warn(`Panel update failed: ${errorMessage(error)}`));
+    }
   });
 
   manager.nodeManager.on("connect", (node) => {

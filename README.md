@@ -64,7 +64,7 @@ All settings live in `.env` (see `.env.example` for the full annotated list).
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | empty | Enables direct Spotify resolving/playlists in LavaSrc. |
 | `APPLE_MUSIC_TOKEN` / `APPLE_MUSIC_COUNTRY` | empty / `US` | Optional Apple Music media API token. |
 | `DATA_DIR` | `./data` | JSON database location. |
-| `LEAVE_TIMEOUT_SECONDS` | `300` | Idle time before leaving (0 = never). |
+| `LEAVE_TIMEOUT_MS` | `300000` | Idle time in milliseconds before leaving an empty queue (0 = leave right away). |
 | `AUTOPLAY_DEFAULT` | `true` | Autoplay default for servers. |
 | `VOTE_SKIP_RATIO` | `0.5` | Default vote-skip share. |
 
