@@ -42,13 +42,14 @@ log "Lavalink is ready on port 2333"
 
 DURATION_MIN="${HOST_DURATION_MINUTES:-357}"
 DURATION_S=$((DURATION_MIN * 60))
+BOT_LOG="bot-host.log"
 
 # Bot supervisor: restart on crashes, stop on clean exit, repeated failure or time limit.
 attempt=0
 while true; do
   attempt=$((attempt + 1))
-  timeout --signal=TERM "${DURATION_S}s" node dist/index.js
-  code=$?
+  timeout --signal=TERM "${DURATION_S}s" node dist/index.js 2>&1 | tee -a "$BOT_LOG"
+  code=${PIPESTATUS[0]}
   log "bot exited with code $code (attempt $attempt)"
   if [ "$code" -eq 124 ] || [ "$code" -eq 143 ]; then
     log "session time limit reached (${DURATION_MIN}m) - exiting so state can be saved"

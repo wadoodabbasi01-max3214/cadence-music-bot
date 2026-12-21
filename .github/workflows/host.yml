@@ -67,7 +67,26 @@ jobs:
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           NODE_ENV: production
-        run: bash scripts/host.sh
+        run: |
+          bash scripts/host.sh &
+          HOST_PID=$!
+          online=0
+          for i in $(seq 1 150); do
+            if grep -q "Cadence is online." bot-host.log 2>/dev/null; then
+              online=1
+              echo "Cadence logged in and online after ~${i}s." >> "$GITHUB_STEP_SUMMARY"
+              break
+            fi
+            if ! kill -0 "$HOST_PID" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [ "$online" != 1 ]; then
+            echo "Cadence did not report online within 150s. Host log:" >> "$GITHUB_STEP_SUMMARY"
+            tail -40 bot-host.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            kill "$HOST_PID" 2>/dev/null || true
+            exit 1
+          fi
+          wait "$HOST_PID"
 
       - name: Save data (settings, favorites, playlists)
         if: always()
