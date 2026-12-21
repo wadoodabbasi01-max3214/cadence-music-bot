@@ -26,12 +26,22 @@ jobs:
         run: |
           set +e
           .tools/bin/yt-dlp --version
-          for client in android_vr tv web_safari ios mweb tv_simply web_embedded web_music android_music ios_music web_creator web tv_embedded android; do
+          docker run --name bgutil-provider -d --init -p 127.0.0.1:4416:4416 brainicism/bgutil-ytdlp-pot-provider:2.0.2
+          echo "docker run exit=$?"
+          mkdir -p ~/.config/yt-dlp/plugins
+          curl -fsSL -o ~/.config/yt-dlp/plugins/bgutil-ytdlp-pot-provider.zip https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases/download/2.0.2/bgutil-ytdlp-pot-provider.zip
+          echo "plugin download exit=$? size=$(stat -c %s ~/.config/yt-dlp/plugins/bgutil-ytdlp-pot-provider.zip 2>/dev/null)"
+          sleep 6
+          curl -s -m 5 -o /dev/null -w 'provider ping=%{http_code}\n' http://127.0.0.1:4416/ping
+          for label in default tv_embedded; do
             rm -f yt-c.json yt-c.err
-            .tools/bin/yt-dlp -q --no-warnings -f bestaudio -J --js-runtimes node --extractor-args "youtube:player_client=$client" "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-c.json 2> yt-c.err
+            if [ "$label" = default ]; then ea=""; else ea="--extractor-args youtube:player_client=tv_embedded"; fi
+            .tools/bin/yt-dlp -v --no-warnings -f bestaudio -J --js-runtimes node $ea "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-c.json 2> yt-c.err
             code=$?
-            summary=$(node -e "try{const j=JSON.parse(require('fs').readFileSync('yt-c.json','utf8'));console.log('OK ext='+j.ext+' codec='+j.acodec+' hasUrl='+Boolean(j.url));}catch(e){console.log('nojson')}" 2>/dev/null)
-            echo "client=$client exit=$code $summary $(grep -o -m1 'Sign in to confirm[^.]*' yt-c.err | head -c 60) $(grep -o -m1 'Requested format is not available' yt-c.err)"
+            echo "== $label exit=$code"
+            grep -o -E 'PO Token Providers:[^]]*' yt-c.err | head -1
+            grep -o -E '\[youtube\] .{0,140}' yt-c.err | grep -i -E "pot|Sign in|player|client|format" | head -6
+            node -e "try{const j=JSON.parse(require('fs').readFileSync('yt-c.json','utf8'));console.log('RESULT ext='+j.ext+' codec='+j.acodec+' hasUrl='+Boolean(j.url)+' size='+(j.filesize||j.filesize_approx));}catch(e){console.log('nojson')}"
           done
 
       - name: Probe Lavalink playback
