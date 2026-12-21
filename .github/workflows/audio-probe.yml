@@ -38,11 +38,16 @@ jobs:
           sleep 10
           warp-cli --accept-tos status
           echo "--- after WARP (no proxy flags) ---"
-          curl -s -m 10 https://www.cloudflare.com/cdn-cgi/trace | grep -E "^(ip|warp)="
-          .tools/bin/yt-dlp --no-warnings -f bestaudio -J --js-runtimes node --extractor-args "youtube:player_client=tv_embedded,default" "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-w2.json 2> yt-w2.err
-          echo "== full-tunnel warp tv_embedded exit=$?"
-          node -e "try{const j=JSON.parse(require('fs').readFileSync('yt-w2.json','utf8'));console.log('RESULT ext='+j.ext+' codec='+j.acodec+' hasUrl='+Boolean(j.url));}catch(e){console.log('nojson')}"
+          echo "v4: $(curl -4 -s -m 10 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|warp)=' | tr '\n' ' ')"
+          echo "v6: $(curl -6 -s -m 10 https://www.cloudflare.com/cdn-cgi/trace | grep -E '^(ip|warp)=' | tr '\n' ' ')"
+          .tools/bin/yt-dlp --no-warnings -f bestaudio -J -4 --js-runtimes node --extractor-args "youtube:player_client=tv_embedded,default" "https://www.youtube.com/watch?v=xRtH2N4NgMI" > yt-w2.json 2> yt-w2.err
+          echo "== full-tunnel warp -4 exit=$?"
+          node -e "const j=JSON.parse(require('fs').readFileSync('yt-w2.json','utf8'));console.log('RESULT ext='+j.ext+' codec='+j.acodec+' hasUrl='+Boolean(j.url));const ip=new URL(j.url).searchParams.get('ip');console.log('url ip param',ip);require('fs').writeFileSync('stream-url.txt',j.url)" 2>&1 | tail -3
           tail -c 350 yt-w2.err
+          echo "== fetch stream url via IPv4 right away"
+          curl -4 -s -m 15 -r 0-1023 -o /dev/null -w 'stream http=%{http_code} size=%{size_download}\n' "$(cat stream-url.txt)"
+          sleep 3
+          curl -4 -s -m 15 -r 0-1023 -o /dev/null -w 'stream again http=%{http_code} size=%{size_download}\n' "$(cat stream-url.txt)"
 
       - name: Probe Lavalink playback
         run: |
