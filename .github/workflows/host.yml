@@ -82,7 +82,11 @@ jobs:
           done
           if [ "$online" != 1 ]; then
             echo "Cadence did not report online within 150s. Host log:" >> "$GITHUB_STEP_SUMMARY"
-            tail -40 bot-host.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            if [ -f bot-host.log ]; then
+              tail -40 bot-host.log >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "(bot-host.log was not created)" >> "$GITHUB_STEP_SUMMARY"
+            fi
             kill "$HOST_PID" 2>/dev/null || true
             exit 1
           fi
