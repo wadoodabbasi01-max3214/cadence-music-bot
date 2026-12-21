@@ -87,7 +87,9 @@ jobs:
             else
               echo "(bot-host.log was not created)" >> "$GITHUB_STEP_SUMMARY"
             fi
-            kill "$HOST_PID" 2>/dev/null || true
+            if kill -0 "$HOST_PID" 2>/dev/null; then
+              kill "$HOST_PID"
+            fi
             exit 1
           fi
           wait "$HOST_PID"
