@@ -33,7 +33,13 @@ export async function enqueueTracks(
 
   let started = false;
   if (idle) {
-    await player.play();
+    try {
+      await player.play();
+    } catch {
+      // A freshly reconnected Lavalink node or a transient voice handshake can reject the first play call.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await player.play();
+    }
     started = true;
   }
   return { started, added: list };

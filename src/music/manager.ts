@@ -29,6 +29,7 @@ export function createLavalinkManager(client: BotClient): LavalinkManager {
       client.ws.shards.first()?.send(payload);
     },
     autoSkip: true,
+    autoSkipOnResolveError: true,
     autoMove: false,
     linksAllowed: true,
     catchLifeCycleRejections: true,
@@ -41,7 +42,7 @@ export function createLavalinkManager(client: BotClient): LavalinkManager {
       applyVolumeAsFilter: false,
       onEmptyQueue: {
         autoPlayFunction: async (player, track) => {
-          autoPlay ??= createAutoPlayFunction(manager, requester);
+          autoPlay ??= createAutoPlayFunction(manager, requester, client.config);
           await autoPlay(player, track);
         },
       },

@@ -1,6 +1,7 @@
 import type { Command } from "./types.js";
 import {
   disconnectCommand,
+  followCommand,
   forwardCommand,
   grabCommand,
   nowPlayingCommand,
@@ -14,6 +15,7 @@ import {
   seekCommand,
   skipCommand,
   stopCommand,
+  suggestCommand,
   ttsCommand,
   volumeCommand,
 } from "./playback.js";
@@ -60,6 +62,8 @@ export const commands: Command[] = [
   clearCommand,
   stayCommand,
   radioCommand,
+  followCommand,
+  suggestCommand,
   filterCommand,
   lyricsCommand,
   favoriteCommand,

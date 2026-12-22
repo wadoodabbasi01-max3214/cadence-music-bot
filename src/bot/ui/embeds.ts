@@ -1,6 +1,7 @@
 import { EmbedBuilder } from "discord.js";
 import type { Player, Track } from "lavalink-client";
 import { getActiveFilter, FILTER_LABELS } from "../../music/filters.js";
+import { getFollowedPlaylist } from "../../music/follow.js";
 import { formatDuration, formatLongDuration, progressBar } from "../../utils/duration.js";
 import { cleanLabel, pluralize, safeHttpUrl, truncate } from "../../utils/format.js";
 import { platformLabel } from "../../utils/source.js";
@@ -87,8 +88,10 @@ export function buildNowPlayingEmbed(player: Player, color = DEFAULT_COLOR, botI
     embed.setDescription(`🔴 **LIVE** • ${platformLabel(info.sourceName)}`);
   } else {
     const position = Math.min(Math.max(0, player.position ?? 0), info.duration);
+    const percent = Math.min(100, Math.round((position / info.duration) * 100));
+    const stateIcon = player.paused ? "⏸️" : "▶️";
     embed.setDescription(
-      `${progressBar(position, info.duration, 22)}\n\`${formatDuration(position)} / ${formatDuration(info.duration)}\``,
+      `${progressBar(position, info.duration, 22)}\n${stateIcon} \`${formatDuration(position)} / ${formatDuration(info.duration)}\` • **${percent}%**`,
     );
   }
 
@@ -102,12 +105,45 @@ export function buildNowPlayingEmbed(player: Player, color = DEFAULT_COLOR, botI
     { name: "Filter", value: FILTER_LABELS[getActiveFilter(player)], inline: true },
   );
 
-  const upcoming = queueTracks(player).length;
+  const upcomingList = queueTracks(player);
+  const upcoming = upcomingList.length;
   const previous = player.queue.previous.length;
-  embed.setFooter({
-    text: `Up next: ${pluralize(upcoming, "track")} • Total remaining: ${formatLongDuration(remainingQueueDuration(player))}${previous > 0 ? ` • History: ${previous}` : ""}`,
-  });
+  const followed = getFollowedPlaylist(player);
+  let upNextText: string;
+  if (upcoming > 0) {
+    upNextText = upcomingList
+      .slice(0, 3)
+      .map((track, index) => `**${index + 1}.** ${trackLink(track, 48)} • ${cleanLabel(track.info.author, 28)} \`${trackDurationLabel(track)}\``)
+      .join("\n");
+    if (upcoming > 3) upNextText += `\n…and ${pluralize(upcoming - 3, "more track")}`;
+  } else if (player.getData("autoplay")) {
+    upNextText = followed
+      ? `Nothing new in **${cleanLabel(followed.name, 40)}** yet — I'll pick a similar song automatically when this one ends.`
+      : "Queue is empty — I'll pick a similar song automatically when this one ends.";
+  } else {
+    upNextText = "Queue is empty. Add songs with `/play`, or hit ✨ Suggest for ideas.";
+  }
+  embed.addFields({ name: "Up next", value: truncate(upNextText, 1024) });
+
+  const footerBits = [
+    `Queue: ${pluralize(upcoming, "track")}`,
+    `Remaining: ${formatLongDuration(remainingQueueDuration(player))}`,
+    previous > 0 ? `History: ${previous}` : "",
+    followed ? `Following: ${cleanLabel(followed.name, 34)}` : "",
+  ].filter(Boolean);
+  embed.setFooter({ text: footerBits.join(" • ") });
   return embed;
+}
+
+export function buildSuggestionsEmbed(source: Track, tracks: Track[], color = DEFAULT_COLOR): EmbedBuilder {
+  const lines = tracks.map(
+    (track, index) =>
+      `**${index + 1}.** ${trackLink(track, 52)} • ${cleanLabel(track.info.author, 30)} \`${trackDurationLabel(track)}\``,
+  );
+  return baseEmbed(color)
+    .setTitle("✨ Suggestions for you")
+    .setDescription(truncate(`More like ${trackLink(source, 60)}:\n\n${lines.join("\n")}`, 4000))
+    .setFooter({ text: "Pick one from the menu to queue it — or queue them all." });
 }
 
 export function loopLabel(mode: Player["repeatMode"]): string {
@@ -195,7 +231,9 @@ export function buildHelpEmbed(prefix: string, color = DEFAULT_COLOR): EmbedBuil
       "",
       "**Playback** — `/play` `/search` `/pause` `/resume` `/skip` `/previous` `/stop` `/disconnect` `/seek` `/forward` `/rewind` `/replay` `/volume` `/nowplaying` `/tts`",
       "",
-      "**Queue** — `/queue` `/loop` `/shuffle` `/autoplay` `/remove` `/move` `/jump` `/clear` `/stay` `/radio`",
+      "**Queue** — `/queue` `/loop` `/shuffle` `/autoplay` `/remove` `/move` `/jump` `/clear` `/stay` `/radio` `/follow` `/suggest`",
+      "",
+      "The now-playing panel has buttons for seeking (⏪ / ⏩ ±15s and the Jump to a time menu), volume, loop, autoplay and suggestions.",
       "",
       "**Sound & lyrics** — `/filter` `/lyrics`",
       "",

@@ -2,6 +2,7 @@ import type { LavalinkManager, Player, SearchResult, Track } from "lavalink-clie
 import { normalizeText } from "../utils/format.js";
 import { searchTracks } from "./search.js";
 import { warmPlayback } from "./prefetch.js";
+import { syncFollowedPlaylist, type ResolveConfig } from "./follow.js";
 
 const RECENT_KEY = "recentTrackUris";
 const MAX_RECENT = 60;
@@ -65,8 +66,17 @@ export async function findAutoplayTracks(
   return picked;
 }
 
-export function createAutoPlayFunction(manager: LavalinkManager, requester: unknown) {
+export function createAutoPlayFunction(manager: LavalinkManager, requester: unknown, config: ResolveConfig) {
   return async (player: Player, lastTrack: Track): Promise<void> => {
+    try {
+      const added = await syncFollowedPlaylist(manager, config, player, requester);
+      if (added > 0) {
+        warmPlayback(player.queue.tracks[0]?.info?.uri);
+        return;
+      }
+    } catch {
+      // Fall through to autoplay suggestions if the followed playlist can't be refreshed.
+    }
     if (!player.getData("autoplay") || !lastTrack) return;
     const recent = getRecentTrackUris(player);
     const tracks = await findAutoplayTracks(manager, lastTrack, recent, requester);

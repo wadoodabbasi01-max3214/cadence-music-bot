@@ -2,10 +2,11 @@ import { ActionRowBuilder, ButtonBuilder, MessageFlags, SlashCommandBuilder, Str
 import type { Player } from "lavalink-client";
 import type { BotClient } from "../bot/client.js";
 import { respond } from "../bot/respond.js";
-import { buildPlaylistComponents, buildSearchComponents, buildPlayerPanelComponents } from "../bot/ui/components.js";
+import { buildPlaylistComponents, buildSearchComponents, buildPlayerPanelComponents, buildSuggestionComponents } from "../bot/ui/components.js";
 import {
   baseEmbed,
   buildNowPlayingEmbed,
+  buildSuggestionsEmbed,
   buildTrackAddedEmbed,
   infoEmbed,
   successEmbed,
@@ -21,6 +22,8 @@ import {
   requirePlayer,
 } from "../music/controller.js";
 import { enqueueTracks } from "../music/playback.js";
+import { clearFollowedPlaylist, getFollowedPlaylist, setFollowedPlaylist } from "../music/follow.js";
+import { buildSuggestions } from "../music/suggest.js";
 import { resolveTracks } from "../music/resolver.js";
 import { trackToSaved } from "../services/database.js";
 import { clamp, formatDuration, parseDuration } from "../utils/duration.js";
@@ -73,7 +76,13 @@ export const playCommand: Command = {
     const result = await resolveTracks(client.lavalink, client.config, query, interaction.user, { source });
     const { started } = await enqueueTracks(context.player, result.tracks, { next, shuffle });
     const embed = buildTrackAddedEmbed(result.tracks, result.playlist, client.config.embedColor);
-    if (result.note) embed.setFooter({ text: result.note });
+    let followNote = "";
+    if (result.playlist?.url && result.tracks.length > 1 && !/list=RD/i.test(result.playlist.url)) {
+      setFollowedPlaylist(context.player, result.playlist, result.tracks);
+      followNote = `Following "${cleanLabel(result.playlist.name, 40)}" — new songs added to it will be queued automatically`;
+    }
+    const footerBits = [result.note, followNote].filter(Boolean);
+    if (footerBits.length > 0) embed.setFooter({ text: footerBits.join(" • ") });
     if (next && !started) embed.setTitle(`Playing next • ${pluralize(result.tracks.length, "track")}`);
     let components: (ActionRowBuilder<StringSelectMenuBuilder> | ActionRowBuilder<ButtonBuilder>)[] | undefined;
     if (result.playlist && result.tracks.length > 1) {
@@ -265,6 +274,7 @@ export const stopCommand: Command = {
   async execute(interaction, client) {
     const player = requirePlayer(client, requireGuild(interaction).id);
     await ensureSameVoice(client, interaction, player, { requireDj: true });
+    clearFollowedPlaylist(player);
     await player.stopPlaying(true, false);
     await clearPlayerPanel(client, player, "Playback stopped", "Use `/play` to start the music again.");
     scheduleEmptyLeave(client, player);
@@ -316,10 +326,13 @@ export const seekCommand: Command = {
     const player = requirePlayer(client, requireGuild(interaction).id);
     await ensureSameVoice(client, interaction, player, { requireDj: true });
     const track = requireSeekable(player);
-    const raw = interaction.options.getString("time", true);
-    const parsed = parseDuration(raw);
-    if (parsed === null) throw new UserError("Invalid timestamp. Try `1:30`, `90`, `1m30s`, or `1h2m3s`.");
-    const target = clamp(parsed, 0, track.info.duration);
+    const raw = interaction.options.getString("time", true).trim();
+    const relative = /^[+-]/.test(raw);
+    const parsed = parseDuration(relative ? raw.slice(1) : raw);
+    if (parsed === null) throw new UserError("Invalid timestamp. Try `1:30`, `90`, `1m30s`, `+30s`, or `-15s`.");
+    const target = relative
+      ? clamp((player.position ?? 0) + (raw.startsWith("-") ? -parsed : parsed), 0, track.info.duration)
+      : clamp(parsed, 0, track.info.duration);
     await player.seek(target);
     await refreshQuietly(client, player);
     await respond(interaction, {
@@ -446,5 +459,96 @@ export const ttsCommand: Command = {
     embed.setTitle("Text to speech queued");
     await enqueueTracks(context.player, result.tracks);
     await respond(interaction, { embeds: [embed] });
+  },
+};
+
+export const followCommand: Command = {
+  category: "Queue",
+  cooldownMs: 2500,
+  data: new SlashCommandBuilder()
+    .setName("follow")
+    .setDescription("Follow a playlist — new songs added to it are queued automatically")
+    .addStringOption((option) =>
+      option.setName("url").setDescription("Playlist or album link (YouTube, Spotify, Apple Music, Deezer…)").setMaxLength(1000),
+    )
+    .addBooleanOption((option) => option.setName("stop").setDescription("Stop following the current playlist")),
+  async execute(interaction, client) {
+    const stop = interaction.options.getBoolean("stop") ?? false;
+    const url = interaction.options.getString("url")?.trim();
+    const player = requirePlayer(client, requireGuild(interaction).id);
+    await ensureSameVoice(client, interaction, player, { requireDj: true });
+
+    if (stop) {
+      const current = getFollowedPlaylist(player);
+      clearFollowedPlaylist(player);
+      await refreshQuietly(client, player);
+      await respond(interaction, {
+        embeds: [
+          current
+            ? successEmbed(`Stopped following **${cleanLabel(current.name, 50)}**. Songs already queued stay in the queue.`)
+            : infoEmbed("Not following anything", "No playlist is being followed right now."),
+        ],
+        ephemeral: true,
+      });
+      return;
+    }
+
+    if (!url) {
+      const current = getFollowedPlaylist(player);
+      if (!current) {
+        throw new UserError("No playlist is being followed. Use `/follow url:<playlist link>` to start following one.");
+      }
+      const picked = current.addedCount > 0 ? `\n${pluralize(current.addedCount, "new track")} picked up automatically so far.` : "";
+      await respond(interaction, {
+        embeds: [
+          successEmbed(
+            `Following **${cleanLabel(current.name, 60)}**${current.author ? ` by ${cleanLabel(current.author, 40)}` : ""}.${picked}\nNew songs added to it will be queued here automatically. Stop with \`/follow stop\`.`,
+          ),
+        ],
+        ephemeral: true,
+      });
+      return;
+    }
+
+    await interaction.deferReply();
+    const result = await resolveTracks(client.lavalink, client.config, url, interaction.user);
+    if (!result.playlist?.url || result.tracks.length < 2) {
+      throw new UserError("That link isn't a playlist I can follow. Give me a playlist or album URL.");
+    }
+    setFollowedPlaylist(player, result.playlist, result.tracks);
+    await enqueueTracks(player, result.tracks);
+    await refreshQuietly(client, player);
+    const embed = successEmbed(
+      `Now following **${cleanLabel(result.playlist.name, 50)}** — ${pluralize(result.tracks.length, "track")} added to the queue.\nWhenever new songs are added to that playlist, I'll queue them here automatically. Stop with \`/follow stop\`.`,
+    );
+    await respond(interaction, { embeds: [embed] });
+  },
+};
+
+export const suggestCommand: Command = {
+  category: "Queue",
+  cooldownMs: 2500,
+  data: new SlashCommandBuilder()
+    .setName("suggest")
+    .setDescription("Suggest songs to play next based on what's playing now"),
+  async execute(interaction, client) {
+    const player = requirePlayer(client, requireGuild(interaction).id);
+    await ensureSameVoice(client, interaction, player);
+    await interaction.deferReply();
+    const track = player.queue.current;
+    if (!track) throw new UserError("Play something first — I suggest songs based on the current track.");
+    const tracks = await buildSuggestions(client.lavalink, player, interaction.user);
+    if (tracks.length === 0) throw new UserError("Couldn't find any suggestions right now. Try again in a moment.");
+    const sessionId = client.searchSessions.create({
+      userId: interaction.user.id,
+      guildId: interaction.guildId!,
+      query: `Suggestions for ${track.info.title}`,
+      tracks,
+      createdAt: Date.now(),
+    });
+    await respond(interaction, {
+      embeds: [buildSuggestionsEmbed(track, tracks, client.config.embedColor)],
+      components: buildSuggestionComponents(sessionId, tracks, interaction.guildId!),
+    });
   },
 };

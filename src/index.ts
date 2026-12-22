@@ -6,6 +6,7 @@ import { BotClient } from "./bot/client.js";
 import { registerEvents } from "./bot/events.js";
 import { registerInteractionEvents } from "./bot/interactions.js";
 import { startPanelUpdater } from "./bot/ui/panel.js";
+import { startPlaylistFollower } from "./music/follow.js";
 import { commands } from "./commands/index.js";
 import { errorMessage } from "./utils/errors.js";
 
@@ -67,6 +68,7 @@ async function main(): Promise<void> {
   }
 
   startPanelUpdater(client);
+  startPlaylistFollower(client);
   log.info("Cadence is online.");
 }
 

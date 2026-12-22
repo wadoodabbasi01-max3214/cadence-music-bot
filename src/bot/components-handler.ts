@@ -5,10 +5,13 @@ import { ensureSameVoice, requirePlayer, getOrCreatePlayer } from "../music/cont
 import { enqueueTracks } from "../music/playback.js";
 import { getLyricsForTrack } from "../music/lyrics.js";
 import { clearEmptyLeave, clearPlayerPanel, refreshPlayerPanel, scheduleEmptyLeave } from "./ui/panel.js";
-import { buildLyricsComponents, buildPlayerPanelComponents, buildQueueComponents } from "./ui/components.js";
+import { buildLyricsComponents, buildPlayerPanelComponents, buildQueueComponents, buildSuggestionComponents } from "./ui/components.js";
 import { lyricsPages, buildLyricsPageEmbed } from "./ui/lyrics.js";
-import { buildNowPlayingEmbed, buildQueueEmbed, buildTrackAddedEmbed, baseEmbed, errorEmbed, successEmbed, infoEmbed, trackLink } from "./ui/embeds.js";
+import { buildNowPlayingEmbed, buildQueueEmbed, buildSuggestionsEmbed, buildTrackAddedEmbed, baseEmbed, errorEmbed, successEmbed, infoEmbed, trackLink } from "./ui/embeds.js";
 import { trackToSaved } from "../services/database.js";
+import { clearFollowedPlaylist } from "../music/follow.js";
+import { buildSuggestions } from "../music/suggest.js";
+import { clamp, formatDuration } from "../utils/duration.js";
 import { cleanLabel } from "../utils/format.js";
 import { errorMessage, isUserError } from "../utils/errors.js";
 import { logger } from "../logger.js";
@@ -129,6 +132,37 @@ async function handlePlayerControl(
     return;
   }
 
+  if (control === "suggest") {
+    if (!player.queue.current) throw new Error("Nothing is playing right now.");
+    const editOrigin = Boolean(interaction.message?.flags?.has(MessageFlags.Ephemeral));
+    if (!editOrigin) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const track = player.queue.current;
+    const tracks = await buildSuggestions(client.lavalink, player, interaction.user);
+    if (tracks.length === 0) {
+      const payload = {
+        embeds: [errorEmbed("Couldn't find suggestions right now — try again in a moment.")],
+        components: [],
+      };
+      if (editOrigin) await interaction.update(payload);
+      else await interaction.editReply(payload);
+      return;
+    }
+    const sessionId = client.searchSessions.create({
+      userId: interaction.user.id,
+      guildId,
+      query: `Suggestions for ${track.info.title}`,
+      tracks,
+      createdAt: Date.now(),
+    });
+    const payload = {
+      embeds: [buildSuggestionsEmbed(track, tracks, client.config.embedColor)],
+      components: buildSuggestionComponents(sessionId, tracks, guildId),
+    };
+    if (editOrigin) await interaction.update(payload);
+    else await interaction.editReply(payload);
+    return;
+  }
+
   if (control === "lyrics") {
     await ensureSameVoice(client, interaction, player);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -183,6 +217,7 @@ async function handlePlayerControl(
       return;
     }
     case "stop": {
+      clearFollowedPlaylist(player);
       await player.stopPlaying(true, false);
       await clearPlayerPanel(client, player, "Playback stopped", "Use `/play` to start the music again.");
       scheduleEmptyLeave(client, player);
@@ -209,6 +244,39 @@ async function handlePlayerControl(
       player.setData("autoplay", next);
       client.db.updateGuildSettings(player.guildId, { autoplay: next });
       await interaction.update(await panelMessage(player, client, `Autoplay ${next ? "on" : "off"}`));
+      return;
+    }
+    case "back15":
+    case "fwd15": {
+      const track = player.queue.current;
+      if (!track) throw new Error("Nothing is playing right now.");
+      if (track.info.isStream) throw new Error("Live streams can't be seeked.");
+      const delta = control === "fwd15" ? 15_000 : -15_000;
+      const target = clamp((player.position ?? 0) + delta, 0, Math.max(0, track.info.duration || 0));
+      await player.seek(target);
+      await interaction.update(
+        await panelMessage(player, client, `${delta > 0 ? "Skipped ahead" : "Rewound"} to ${formatDuration(target)}`),
+      );
+      return;
+    }
+    case "vol-":
+    case "vol+": {
+      const level = clamp((player.volume ?? 100) + (control === "vol+" ? 10 : -10), 0, 1000);
+      if (level === player.volume) throw new Error(control === "vol+" ? "Volume is already at maximum." : "Volume is already muted.");
+      await player.setVolume(level);
+      await interaction.update(await panelMessage(player, client, `Volume: ${level}%`));
+      return;
+    }
+    case "seek": {
+      if (!interaction.isStringSelectMenu()) throw new Error("Pick a time from the menu.");
+      const track = player.queue.current;
+      if (!track) throw new Error("Nothing is playing right now.");
+      if (track.info.isStream) throw new Error("Live streams can't be seeked.");
+      const requested = Number(interaction.values[0] ?? "");
+      if (!Number.isFinite(requested) || requested < 0) throw new Error("Pick a time from the menu.");
+      const target = clamp(requested, 0, Math.max(0, track.info.duration || requested));
+      await player.seek(target);
+      await interaction.update(await panelMessage(player, client, `⏱️ Jumped to ${formatDuration(target)}`));
       return;
     }
     case "disconnect": {

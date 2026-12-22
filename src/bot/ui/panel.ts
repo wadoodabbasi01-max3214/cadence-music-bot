@@ -2,6 +2,7 @@ import type { Player } from "lavalink-client";
 import type { BotClient } from "../client.js";
 import { logger } from "../../logger.js";
 import { resolveSendableChannel } from "../../music/controller.js";
+import { getFollowedPlaylist } from "../../music/follow.js";
 import { buildNowPlayingEmbed, baseEmbed } from "./embeds.js";
 import { buildPlayerPanelComponents } from "./components.js";
 
@@ -18,37 +19,78 @@ export function getPanelRef(player: Player): PanelRef | undefined {
   return undefined;
 }
 
+function panelFingerprint(player: Player): string {
+  const current = player.queue.current;
+  const followed = getFollowedPlaylist(player);
+  const upcoming = player.queue.tracks as { info?: { uri?: string } }[];
+  const position = current?.info.isStream ? -1 : Math.floor((player.position ?? 0) / 5000);
+  return JSON.stringify([
+    current?.info.identifier ?? "",
+    current?.info.title ?? "",
+    position,
+    player.paused,
+    player.volume,
+    player.repeatMode,
+    Boolean(player.getData("autoplay")),
+    upcoming.length,
+    upcoming[0]?.info?.uri ?? "",
+    followed?.name ?? "",
+    followed?.addedCount ?? 0,
+  ]);
+}
+
 export async function refreshPlayerPanel(client: BotClient, player: Player): Promise<void> {
   if (!player.queue.current) return;
   const settings = client.db.getGuildSettings(player.guildId);
   const ref = getPanelRef(player);
   if (!ref && !settings.announceTracks) return;
 
-  const embed = buildNowPlayingEmbed(player, client.config.embedColor, client.user?.id);
-  const components = buildPlayerPanelComponents(player);
-
-  if (ref) {
-    const channel = await resolveSendableChannel(client, ref.channelId);
-    if (channel) {
-      try {
-        const message = await channel.messages.fetch(ref.messageId);
-        await message.edit({ embeds: [embed], components });
-        return;
-      } catch {
-        player.setData("panel", undefined);
-      }
-    } else {
-      player.setData("panel", undefined);
-    }
+  const fingerprint = panelFingerprint(player);
+  if (ref && player.getData("panelFingerprint") === fingerprint) return;
+  if (player.getData("panelBusy")) {
+    player.setData("panelDirty", true);
+    return;
   }
 
-  const channel = await resolveSendableChannel(client, player.textChannelId);
-  if (!channel) return;
+  player.setData("panelBusy", true);
+  player.setData("panelDirty", false);
   try {
-    const message = await channel.send({ embeds: [embed], components });
-    player.setData("panel", { channelId: channel.id, messageId: message.id } satisfies PanelRef);
-  } catch (error) {
-    log.warn(`Could not send now-playing panel in guild ${player.guildId}: ${error instanceof Error ? error.message : String(error)}`);
+    const embed = buildNowPlayingEmbed(player, client.config.embedColor, client.user?.id);
+    const components = buildPlayerPanelComponents(player);
+
+    if (ref) {
+      const channel = await resolveSendableChannel(client, ref.channelId);
+      if (channel) {
+        try {
+          const message = await channel.messages.fetch(ref.messageId);
+          await message.edit({ embeds: [embed], components });
+          player.setData("panelFingerprint", fingerprint);
+          return;
+        } catch {
+          player.setData("panel", undefined);
+          player.setData("panelFingerprint", undefined);
+        }
+      } else {
+        player.setData("panel", undefined);
+        player.setData("panelFingerprint", undefined);
+      }
+    }
+
+    const channel = await resolveSendableChannel(client, player.textChannelId);
+    if (!channel) return;
+    try {
+      const message = await channel.send({ embeds: [embed], components });
+      player.setData("panel", { channelId: channel.id, messageId: message.id } satisfies PanelRef);
+      player.setData("panelFingerprint", fingerprint);
+    } catch (error) {
+      log.warn(`Could not send now-playing panel in guild ${player.guildId}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  } finally {
+    player.setData("panelBusy", false);
+    if (player.getData("panelDirty") && player.queue.current) {
+      player.setData("panelDirty", false);
+      void refreshPlayerPanel(client, player).catch(() => undefined);
+    }
   }
 }
 
@@ -60,6 +102,7 @@ export async function clearPlayerPanel(
 ): Promise<void> {
   const ref = getPanelRef(player);
   player.setData("panel", undefined);
+  player.setData("panelFingerprint", undefined);
   if (!ref) return;
   const channel = await resolveSendableChannel(client, ref.channelId);
   if (!channel) return;
