@@ -48,10 +48,9 @@ plugins:
       albumLoadLimit: 100000
     ytdlp:
       path: ${YTDLP_PATH:yt-dlp}
-      # visionos returns full-quality audio (format 251, Opus 48 kHz) without
-      # YouTube's JS challenge, so a lookup takes ~2-4s instead of 14s+.
-      # tv_embedded was removed from yt-dlp 2026.12 and the remaining web/tv
-      # clients need node JS solving and still fail format selection.
+      # YouTube answers "Sign in to confirm you're not a bot" to the visionos,
+      # web, tv, ios and android clients for this host's IP, but the embedded
+      # clients (tv_embedded, web_embedded) still work and need no login.
       # skip=hls,dash leaves only direct HTTP(S) formats that lavaplayer can stream.
       customLoadArgs:
         - "-q"
@@ -63,7 +62,7 @@ plugins:
         - "--js-runtimes"
         - "node"
         - "--extractor-args"
-        - "youtube:player_client=visionos;skip=hls,dash"
+        - "youtube:player_client=tv_embedded,web_embedded;skip=hls,dash"
       customPlaybackArgs:
         - "-q"
         - "--no-warnings"
@@ -74,7 +73,7 @@ plugins:
         - "--js-runtimes"
         - "node"
         - "--extractor-args"
-        - "youtube:player_client=visionos;skip=hls,dash"
+        - "youtube:player_client=tv_embedded,web_embedded;skip=hls,dash"
     flowerytts:
       voice: ${TTS_VOICE:default}
       translate: false
