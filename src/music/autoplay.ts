@@ -24,9 +24,6 @@ export function buildAutoplayQueries(track: Track): string[] {
   const title = normalizeText(track.info.title) || track.info.title;
   const author = normalizeText(track.info.author) || track.info.author;
   const queries: string[] = [];
-  if ((track.info.sourceName ?? "").toLowerCase() === "youtube" && track.info.identifier) {
-    queries.push(`https://www.youtube.com/watch?v=${track.info.identifier}&list=RD${track.info.identifier}`);
-  }
   queries.push(`ytsearch:${title} ${author}`.trim());
   if (author) queries.push(`ytsearch:${author} radio`.trim());
   queries.push(`ytsearch:${title} similar songs`.trim());
