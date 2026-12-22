@@ -261,7 +261,7 @@ async function handlePlayerControl(
     }
     case "vol-":
     case "vol+": {
-      const level = clamp((player.volume ?? 100) + (control === "vol+" ? 10 : -10), 0, 1000);
+      const level = clamp((player.volume ?? 100) + (control === "vol+" ? 10 : -10), 0, 100);
       if (level === player.volume) throw new Error(control === "vol+" ? "Volume is already at maximum." : "Volume is already muted.");
       await player.setVolume(level);
       await interaction.update(await panelMessage(player, client, `Volume: ${level}%`));

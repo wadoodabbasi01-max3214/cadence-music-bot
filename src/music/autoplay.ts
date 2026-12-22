@@ -2,7 +2,7 @@ import type { LavalinkManager, Player, SearchResult, Track } from "lavalink-clie
 import { normalizeText } from "../utils/format.js";
 import { searchTracks } from "./search.js";
 import { warmPlayback } from "./prefetch.js";
-import { syncFollowedPlaylist, type ResolveConfig } from "./follow.js";
+import { getFollowedPlaylist, syncFollowedPlaylist, type ResolveConfig } from "./follow.js";
 
 const RECENT_KEY = "recentTrackUris";
 const MAX_RECENT = 60;
@@ -63,22 +63,56 @@ export async function findAutoplayTracks(
   return picked;
 }
 
+async function fillNextTracks(
+  manager: LavalinkManager,
+  player: Player,
+  lastTrack: Track | undefined,
+  requester: unknown,
+  config: ResolveConfig,
+): Promise<void> {
+  try {
+    const added = await syncFollowedPlaylist(manager, config, player, requester);
+    if (added > 0) {
+      warmPlayback(player.queue.tracks[0]?.info?.uri);
+      return;
+    }
+  } catch {
+    // Fall through to autoplay suggestions if the followed playlist can't be refreshed.
+  }
+  if (!player.getData("autoplay") || !lastTrack) return;
+  const recent = getRecentTrackUris(player);
+  const tracks = await findAutoplayTracks(manager, lastTrack, recent, requester);
+  if (tracks.length === 0) return;
+  player.queue.add(tracks);
+  warmPlayback(tracks[0]?.info.uri);
+}
+
 export function createAutoPlayFunction(manager: LavalinkManager, requester: unknown, config: ResolveConfig) {
   return async (player: Player, lastTrack: Track): Promise<void> => {
-    try {
-      const added = await syncFollowedPlaylist(manager, config, player, requester);
-      if (added > 0) {
-        warmPlayback(player.queue.tracks[0]?.info?.uri);
-        return;
-      }
-    } catch {
-      // Fall through to autoplay suggestions if the followed playlist can't be refreshed.
-    }
-    if (!player.getData("autoplay") || !lastTrack) return;
-    const recent = getRecentTrackUris(player);
-    const tracks = await findAutoplayTracks(manager, lastTrack, recent, requester);
-    if (tracks.length === 0) return;
-    player.queue.add(tracks);
-    warmPlayback(tracks[0]?.info.uri);
+    await fillNextTracks(manager, player, lastTrack, requester, config);
   };
+}
+
+const PREFILL_KEY = "autoplayPrefilled";
+
+// Runs while the last queued track is still playing so the next song from a
+// followed playlist or autoplay is already queued and warmed when it ends.
+export async function prefillAutoplay(
+  manager: LavalinkManager,
+  player: Player,
+  lastTrack: Track | undefined,
+  requester: unknown,
+  config: ResolveConfig,
+): Promise<void> {
+  if (!lastTrack) return;
+  if (player.queue.tracks.length > 0) return;
+  if (!player.getData("autoplay") && !getFollowedPlaylist(player)) return;
+  const mark = lastTrack.info.identifier || lastTrack.info.uri;
+  if (player.getData(PREFILL_KEY) === mark) return;
+  player.setData(PREFILL_KEY, mark);
+  const before = player.queue.tracks.length;
+  await fillNextTracks(manager, player, lastTrack, requester, config);
+  if (player.queue.tracks.length > before) {
+    for (const track of player.queue.tracks.slice(0, 3)) warmPlayback(track.info.uri);
+  }
 }

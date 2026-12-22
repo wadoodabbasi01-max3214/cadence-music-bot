@@ -1,23 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0d0a2a"/>
-      <stop offset="33.33333333333333%" stop-color="#312e81"/>
-      <stop offset="66.66666666666666%" stop-color="#6d28d9"/>
-      <stop offset="100%" stop-color="#a21caf"/>
+      <stop offset="0%" stop-color="#1a0614"/>
+      <stop offset="33.33333333333333%" stop-color="#5c0e22"/>
+      <stop offset="66.66666666666666%" stop-color="#a8241c"/>
+      <stop offset="100%" stop-color="#e07420"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.513671875" r="0.62">
-      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.42"/>
-      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    <radialGradient id="glow" cx="0.5" cy="0.529296875" r="0.55">
+      <stop offset="0%" stop-color="#ffc46e" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#ffc46e" stop-opacity="0"/>
     </radialGradient>
+    <mask id="crescentCut">
+      <rect width="1024" height="1024" fill="white"/>
+      <circle cx="529" cy="343" r="36" fill="black"/>
+    </mask>
   </defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>
   <rect width="1024" height="1024" fill="url(#glow)"/>
-  <path d="M 667.1 704.6 A 252 252 0 1 1 667.1 307.4"
-        fill="none" stroke="#f5f3ff" stroke-width="86" stroke-linecap="round"/>
-    <rect x="368" y="443" width="40" height="126" rx="20" fill="#38bdf8"/>
-    <rect x="430" y="399" width="40" height="214" rx="20" fill="#818cf8"/>
-    <rect x="492" y="360" width="40" height="292" rx="20" fill="#a78bfa"/>
-    <rect x="554" y="399" width="40" height="214" rx="20" fill="#e879c6"/>
-    <rect x="616" y="443" width="40" height="126" rx="20" fill="#f472b6"/>
+  <circle cx="512" cy="512" r="464" fill="none" stroke="#f6c66b" stroke-width="10"/>
+  <circle cx="512" cy="512" r="438" fill="none" stroke="#f6c66b" stroke-width="4"/>
+  <path d="M 322 790 L 322 410 C 322 320 402 290 512 150 C 622 290 702 320 702 410 L 702 790" fill="none" stroke="#ffe3a8" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="512" cy="118" r="22" fill="#f6c66b"/>
+  <circle cx="512" cy="352" r="44" fill="#f6c66b" mask="url(#crescentCut)"/>
+    <rect x="342" y="572" width="44" height="120" rx="22" fill="#ffe08a"/>
+    <rect x="416" y="502" width="44" height="190" rx="22" fill="#ffc15e"/>
+    <rect x="490" y="442" width="44" height="250" rx="22" fill="#ff9a3d"/>
+    <rect x="564" y="502" width="44" height="190" rx="22" fill="#f2624b"/>
+    <rect x="638" y="572" width="44" height="120" rx="22" fill="#e23d5a"/>
 </svg>

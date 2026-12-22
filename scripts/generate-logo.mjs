@@ -1,6 +1,7 @@
-// Generates the Cadence logo: a bold "C" ring with an equalizer inside,
-// on a deep indigo → violet → magenta gradient. Outputs PNG (rasterized
-// here with signed-distance shapes) and an SVG twin from the same parameters.
+// Generates the Sada-e-Dil logo: a golden Mughal onion-dome arch with a
+// crescent finial and a warm equalizer inside, on a deep wine → maroon →
+// saffron sunset gradient. Outputs PNG (rasterized here with signed-distance
+// shapes) and an SVG twin from the same parameters.
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -11,28 +12,49 @@ const OUT_DIR = path.join(ROOT, "assets");
 
 const SIZE = 1024;
 const CX = SIZE / 2;
-const CY = SIZE / 2 - 6;
-const RING_R = 252;
-const RING_W = 86;
-const GAP_DEG = 52; // half-width of the ring's opening, centred on the right
-const BAR_W = 40;
-const BAR_RAD = 20;
-const BAR_SPACING = 62;
-const BAR_HEIGHTS = [126, 214, 292, 214, 126];
+const CY = SIZE / 2;
+
+const RING_OUTER = { r: 464, w: 10 };
+const RING_INNER = { r: 438, w: 4 };
+
+// Onion dome: rounded body + circular dome + pointed ogee tip.
+const ARCH = {
+  bodyCx: CX,
+  bodyCy: 600,
+  bodyHalfW: 190,
+  bodyHalfH: 190,
+  bodyRad: 28,
+  domeCy: 410,
+  domeR: 190,
+  tipHalfW: 86,
+  tipBaseY: 262,
+  tipApexY: 150,
+  stroke: 26,
+};
+const FINIAL = { x: CX, y: 118, r: 22 };
+const CRESCENT = { x: CX, y: 352, outer: 44, inner: 36, ox: 17, oy: -9 };
+
+const BAR_W = 44;
+const BAR_RAD = 22;
+const BAR_SPACING = 74;
+const BAR_BOTTOM = 692;
+const BAR_HEIGHTS = [120, 190, 250, 190, 120];
 const BAR_COLORS = [
-  [56, 189, 248], // sky
-  [129, 140, 248], // indigo-light
-  [167, 139, 250], // violet-light
-  [232, 121, 198], // pink-light
-  [244, 114, 182], // pink
+  [255, 224, 138],
+  [255, 193, 94],
+  [255, 154, 61],
+  [242, 98, 75],
+  [226, 61, 90],
 ];
+
 const BG_STOPS = [
-  [13, 10, 42], // deep space
-  [49, 46, 129], // indigo
-  [109, 40, 217], // violet
-  [162, 28, 175], // magenta
+  [26, 6, 20], // deep wine
+  [92, 14, 34], // maroon
+  [168, 36, 28], // laal
+  [224, 116, 32], // saffron
 ];
-const RING_COLOR = [245, 243, 255];
+const GOLD = [246, 198, 107];
+const CREAM = [255, 227, 168];
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -47,7 +69,10 @@ function sampleGradient(stops, t) {
   return [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)];
 }
 
-// Signed distance to a rounded rectangle.
+function sdCircle(px, py, cx, cy, r) {
+  return Math.hypot(px - cx, py - cy) - r;
+}
+
 function sdRoundBox(px, py, cx, cy, halfW, halfH, rad) {
   const qx = Math.abs(px - cx) - halfW + rad;
   const qy = Math.abs(py - cy) - halfH + rad;
@@ -56,22 +81,59 @@ function sdRoundBox(px, py, cx, cy, halfW, halfH, rad) {
   return Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - rad;
 }
 
-// Signed distance to the "C" arc (round caps).
-function sdArc(px, py, cx, cy, radius, width, gapRad) {
-  const dx = px - cx;
-  const dy = py - cy;
-  const r = Math.hypot(dx, dy);
-  let theta = Math.atan2(dy, dx); // -PI..PI, 0 = right (the gap)
-  if (Math.abs(theta) < gapRad) {
-    const ex = cx + radius * Math.cos(gapRad);
-    const ey1 = cy + radius * Math.sin(gapRad);
-    const ey2 = cy - radius * Math.sin(gapRad);
-    const d1 = Math.hypot(px - ex, py - ey1);
-    const d2 = Math.hypot(px - ex, py - ey2);
-    return Math.min(d1, d2) - width / 2;
-  }
-  void theta;
-  return Math.abs(r - radius) - width / 2;
+// Signed distance to the triangle (−w,by) (w,by) (0,ay).
+function sdTriangle(px, py, halfW, baseY, apexY) {
+  const ax = CX - halfW;
+  const ay = baseY;
+  const bx = CX + halfW;
+  const by = baseY;
+  const cx = CX;
+  const cy = apexY;
+  const e0x = bx - ax;
+  const e0y = by - ay;
+  const e1x = cx - bx;
+  const e1y = cy - by;
+  const e2x = ax - cx;
+  const e2y = ay - cy;
+  const v0x = px - ax;
+  const v0y = py - ay;
+  const v1x = px - bx;
+  const v1y = py - by;
+  const v2x = px - cx;
+  const v2y = py - cy;
+  const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
+  const t0 = clamp01((v0x * e0x + v0y * e0y) / (e0x * e0x + e0y * e0y));
+  const t1 = clamp01((v1x * e1x + v1y * e1y) / (e1x * e1x + e1y * e1y));
+  const t2 = clamp01((v2x * e2x + v2y * e2y) / (e2x * e2x + e2y * e2y));
+  const p0x = v0x - e0x * t0;
+  const p0y = v0y - e0y * t0;
+  const p1x = v1x - e1x * t1;
+  const p1y = v1y - e1y * t1;
+  const p2x = v2x - e2x * t2;
+  const p2y = v2y - e2y * t2;
+  const s = Math.sign(e0x * e2y - e0y * e2x) || 1;
+  const d0 = p0x * p0x + p0y * p0y;
+  const d1 = p1x * p1x + p1y * p1y;
+  const d2 = p2x * p2x + p2y * p2y;
+  const inside = Math.min(
+    s * (v0x * e0y - v0y * e0x),
+    s * (v1x * e1y - v1y * e1x),
+    s * (v2x * e2y - v2y * e2x),
+  );
+  return -Math.sqrt(Math.min(d0, d1, d2)) * Math.sign(inside);
+}
+
+function sdArch(px, py) {
+  const body = sdRoundBox(px, py, ARCH.bodyCx, ARCH.bodyCy, ARCH.bodyHalfW, ARCH.bodyHalfH, ARCH.bodyRad);
+  const dome = sdCircle(px, py, CX, ARCH.domeCy, ARCH.domeR);
+  const tip = sdTriangle(px, py, ARCH.tipHalfW, ARCH.tipBaseY, ARCH.tipApexY);
+  return Math.min(body, dome, tip);
+}
+
+function sdmCrescent(px, py) {
+  const outer = sdCircle(px, py, CRESCENT.x, CRESCENT.y, CRESCENT.outer);
+  const cut = sdCircle(px, py, CRESCENT.x + CRESCENT.ox, CRESCENT.y + CRESCENT.oy, CRESCENT.inner);
+  return Math.max(outer, -cut);
 }
 
 function coverage(sdf) {
@@ -79,42 +141,44 @@ function coverage(sdf) {
 }
 
 function backgroundColor(x, y) {
-  const t = (x / SIZE) * 0.55 + (y / SIZE) * 0.45;
+  const t = (x / SIZE) * 0.5 + (y / SIZE) * 0.5;
   const base = sampleGradient(BG_STOPS, t);
-  // Soft radial glow behind the mark.
-  const glowDist = Math.hypot(x - CX, y - CY - 20);
-  const glow = Math.max(0, 1 - glowDist / 620) ** 2 * 0.38;
+  // Warm golden glow behind the emblem.
+  const glowDist = Math.hypot(x - CX, y - CY - 30);
+  const glow = Math.max(0, 1 - glowDist / 560) ** 2 * 0.42;
   return [
-    Math.round(lerp(base[0], 139, glow)),
-    Math.round(lerp(base[1], 92, glow)),
-    Math.round(lerp(base[2], 246, glow)),
+    lerp(base[0], 255, glow),
+    lerp(base[1], 196, glow),
+    lerp(base[2], 110, glow),
   ];
 }
 
 function renderPixel(x, y) {
-  const [r, g, b] = backgroundColor(x, y);
-  let alphaR = r;
-  let alphaG = g;
-  let alphaB = b;
+  let r = backgroundColor(x, y)[0];
+  let g = backgroundColor(x, y)[1];
+  let b = backgroundColor(x, y)[2];
 
   const blend = (cov, color) => {
-    alphaR = lerp(alphaR, color[0], cov);
-    alphaG = lerp(alphaG, color[1], cov);
-    alphaB = lerp(alphaB, color[2], cov);
+    r = lerp(r, color[0], cov);
+    g = lerp(g, color[1], cov);
+    b = lerp(b, color[2], cov);
   };
 
-  blend(coverage(sdArc(x, y, CX, CY, RING_R, RING_W, (GAP_DEG * Math.PI) / 180)), RING_COLOR);
+  blend(coverage(Math.abs(sdCircle(x, y, CX, CY, RING_OUTER.r)) - RING_OUTER.w / 2), GOLD);
+  blend(coverage(Math.abs(sdCircle(x, y, CX, CY, RING_INNER.r)) - RING_INNER.w / 2), GOLD);
+  blend(coverage(Math.abs(sdArch(x, y)) - ARCH.stroke / 2), CREAM);
+  blend(coverage(sdCircle(x, y, FINIAL.x, FINIAL.y, FINIAL.r)), GOLD);
+  blend(coverage(sdmCrescent(x, y)), GOLD);
 
-  const barCount = BAR_HEIGHTS.length;
-  const total = (barCount - 1) * BAR_SPACING;
-  for (let i = 0; i < barCount; i++) {
-    const bx = CX - total / 2 + i * BAR_SPACING;
+  const count = BAR_HEIGHTS.length;
+  for (let i = 0; i < count; i++) {
+    const bx = CX + (i - (count - 1) / 2) * BAR_SPACING;
     const h = BAR_HEIGHTS[i];
-    const d = sdRoundBox(x, y, bx, CY, BAR_W / 2, h / 2, BAR_RAD);
+    const d = sdRoundBox(x, y, bx, BAR_BOTTOM - h / 2, BAR_W / 2, h / 2, BAR_RAD);
     blend(coverage(d), BAR_COLORS[i]);
   }
 
-  return [Math.round(alphaR), Math.round(alphaG), Math.round(alphaB), 255];
+  return [r, g, b, 255];
 }
 
 function crc32(buf) {
@@ -161,36 +225,43 @@ function encodePng(pixels, size) {
 }
 
 function hex(c) {
-  return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+  return "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
 }
 
 function buildSvg() {
-  const gap = (GAP_DEG * Math.PI) / 180;
-  const startDeg = (gap * 180) / Math.PI;
-  const endDeg = 360 - (gap * 180) / Math.PI;
-  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-  const p1 = [CX + RING_R * Math.cos(gap), CY + RING_R * Math.sin(gap)];
-  const p2 = [CX + RING_R * Math.cos(gap), CY - RING_R * Math.sin(gap)];
-  const barCount = BAR_HEIGHTS.length;
-  const total = (barCount - 1) * BAR_SPACING;
+  const count = BAR_HEIGHTS.length;
   const bars = BAR_HEIGHTS.map((h, i) => {
-    const bx = CX - total / 2 + i * BAR_SPACING;
-    return `<rect x="${bx - BAR_W / 2}" y="${CY - h / 2}" width="${BAR_W}" height="${h}" rx="${BAR_RAD}" fill="${hex(BAR_COLORS[i])}"/>`;
+    const bx = CX + (i - (count - 1) / 2) * BAR_SPACING;
+    return `<rect x="${bx - BAR_W / 2}" y="${BAR_BOTTOM - h}" width="${BAR_W}" height="${h}" rx="${BAR_RAD}" fill="${hex(BAR_COLORS[i])}"/>`;
   }).join("\n    ");
+  const archPath = [
+    `M ${ARCH.bodyCx - ARCH.bodyHalfW} ${ARCH.bodyCy + ARCH.bodyHalfH}`,
+    `L ${ARCH.bodyCx - ARCH.bodyHalfW} ${ARCH.domeCy}`,
+    `C ${ARCH.bodyCx - ARCH.bodyHalfW} 320 ${CX - 110} 290 ${CX} ${ARCH.tipApexY}`,
+    `C ${CX + 110} 290 ${ARCH.bodyCx + ARCH.bodyHalfW} 320 ${ARCH.bodyCx + ARCH.bodyHalfW} ${ARCH.domeCy}`,
+    `L ${ARCH.bodyCx + ARCH.bodyHalfW} ${ARCH.bodyCy + ARCH.bodyHalfH}`,
+  ].join(" ");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       ${BG_STOPS.map((c, i) => `<stop offset="${(i / (BG_STOPS.length - 1)) * 100}%" stop-color="${hex(c)}"/>`).join("\n      ")}
     </linearGradient>
-    <radialGradient id="glow" cx="${CX / SIZE}" cy="${(CY + 20) / SIZE}" r="0.62">
-      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.42"/>
-      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    <radialGradient id="glow" cx="${CX / SIZE}" cy="${(CY + 30) / SIZE}" r="0.55">
+      <stop offset="0%" stop-color="#ffc46e" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#ffc46e" stop-opacity="0"/>
     </radialGradient>
+    <mask id="crescentCut">
+      <rect width="${SIZE}" height="${SIZE}" fill="white"/>
+      <circle cx="${CRESCENT.x + CRESCENT.ox}" cy="${CRESCENT.y + CRESCENT.oy}" r="${CRESCENT.inner}" fill="black"/>
+    </mask>
   </defs>
   <rect width="${SIZE}" height="${SIZE}" fill="url(#bg)"/>
   <rect width="${SIZE}" height="${SIZE}" fill="url(#glow)"/>
-  <path d="M ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} A ${RING_R} ${RING_R} 0 ${largeArc} 1 ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}"
-        fill="none" stroke="${hex(RING_COLOR)}" stroke-width="${RING_W}" stroke-linecap="round"/>
+  <circle cx="${CX}" cy="${CY}" r="${RING_OUTER.r}" fill="none" stroke="${hex(GOLD)}" stroke-width="${RING_OUTER.w}"/>
+  <circle cx="${CX}" cy="${CY}" r="${RING_INNER.r}" fill="none" stroke="${hex(GOLD)}" stroke-width="${RING_INNER.w}"/>
+  <path d="${archPath}" fill="none" stroke="${hex(CREAM)}" stroke-width="${ARCH.stroke}" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="${FINIAL.x}" cy="${FINIAL.y}" r="${FINIAL.r}" fill="${hex(GOLD)}"/>
+  <circle cx="${CRESCENT.x}" cy="${CRESCENT.y}" r="${CRESCENT.outer}" fill="${hex(GOLD)}" mask="url(#crescentCut)"/>
     ${bars}
 </svg>
 `;

@@ -14,10 +14,14 @@ import {
 import type { Player, Track } from "lavalink-client";
 import type { BotClient } from "../bot/client.js";
 import type { GuildSettings, SavedTrack } from "../services/database.js";
+import { logger } from "../logger.js";
 import { mapWithConcurrency } from "../utils/async.js";
-import { UserError } from "../utils/errors.js";
+import { errorMessage, UserError } from "../utils/errors.js";
 import { isUrl } from "../utils/source.js";
+import { applyFilterPreset } from "./filters.js";
 import { resolveTracks } from "./resolver.js";
+
+const log = logger.child("controller");
 
 export type SendableChannel = TextChannel | NewsChannel | ThreadChannel | VoiceChannel;
 
@@ -165,6 +169,11 @@ export async function getOrCreatePlayer(client: BotClient, interaction: GuildInt
   player.setData("skipVotes", []);
   player.setData("panel", undefined);
   await player.connect();
+  try {
+    await applyFilterPreset(player, "off");
+  } catch (error) {
+    log.debug(`Could not apply the default warm EQ: ${errorMessage(error)}`);
+  }
 
   return { player, guild, member, voiceChannel, textChannel };
 }

@@ -68,7 +68,7 @@ export const DEFAULT_GUILD_SETTINGS: GuildSettings = {
   voteSkipRatio: 0.5,
 };
 
-const MAX_VOLUME = 1000;
+const MAX_VOLUME = 100;
 
 export function emptyUserData(): UserData {
   return { favorites: [], history: [], playlists: [] };

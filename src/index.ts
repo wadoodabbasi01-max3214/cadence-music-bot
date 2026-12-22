@@ -1,4 +1,6 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+
+dotenv.config({ override: true });
 import { loadConfig, type AppConfig } from "./config.js";
 import { logger, setLogLevel } from "./logger.js";
 import { Database } from "./services/database.js";
@@ -7,6 +9,7 @@ import { registerEvents } from "./bot/events.js";
 import { registerInteractionEvents } from "./bot/interactions.js";
 import { startPanelUpdater } from "./bot/ui/panel.js";
 import { startPlaylistFollower } from "./music/follow.js";
+import { ensureYtdlpDaemon } from "./music/prefetch.js";
 import { commands } from "./commands/index.js";
 import { errorMessage } from "./utils/errors.js";
 
@@ -30,6 +33,7 @@ async function main(): Promise<void> {
 
   registerEvents(client);
   registerInteractionEvents(client);
+  ensureYtdlpDaemon();
 
   let shuttingDown = false;
   const shutdown = async (signal: string): Promise<void> => {
@@ -69,7 +73,7 @@ async function main(): Promise<void> {
 
   startPanelUpdater(client);
   startPlaylistFollower(client);
-  log.info("Cadence is online.");
+  log.info("Sada-e-Dil is online.");
 }
 
 main().catch((error: unknown) => {

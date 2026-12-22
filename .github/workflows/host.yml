@@ -1,4 +1,4 @@
-name: Host Cadence 24/7
+name: Host Sada-e-Dil 24/7
 
 on:
   schedule:
@@ -9,12 +9,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: cadence-host
+  group: sada-e-dil-host
   cancel-in-progress: false
 
 jobs:
   host:
-    name: Cadence host
+    name: Sada-e-Dil host
     runs-on: ubuntu-latest
     timeout-minutes: 359
     steps:
@@ -34,9 +34,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: data
-          key: cadence-data-${{ github.run_id }}
+          key: sada-e-dil-data-${{ github.run_id }}
           restore-keys: |
-            cadence-data-
+            sada-e-dil-data-
 
       - name: Cache Lavalink and yt-dlp binaries
         uses: actions/cache@v4
@@ -45,7 +45,7 @@ jobs:
             lavalink/Lavalink.jar
             lavalink/plugins
             .tools/bin
-          key: cadence-binaries-${{ runner.os }}-${{ hashFiles('scripts/setup-lavalink.mjs') }}
+          key: sada-e-dil-binaries-${{ runner.os }}-${{ hashFiles('scripts/setup-lavalink.mjs') }}
 
       - name: Install dependencies
         run: npm ci
@@ -63,7 +63,7 @@ jobs:
           git commit --allow-empty -m "chore: keep-alive $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           git push
 
-      - name: Run Cadence
+      - name: Run Sada-e-Dil
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           NODE_ENV: production
@@ -72,16 +72,16 @@ jobs:
           HOST_PID=$!
           online=0
           for i in $(seq 1 150); do
-            if grep -q "Cadence is online." bot-host.log 2>/dev/null; then
+            if grep -q "Sada-e-Dil is online." bot-host.log 2>/dev/null; then
               online=1
-              echo "Cadence logged in and online after ~${i}s." >> "$GITHUB_STEP_SUMMARY"
+              echo "Sada-e-Dil logged in and online after ~${i}s." >> "$GITHUB_STEP_SUMMARY"
               break
             fi
             if ! kill -0 "$HOST_PID" 2>/dev/null; then break; fi
             sleep 1
           done
           if [ "$online" != 1 ]; then
-            echo "Cadence did not report online within 150s. Host log:" >> "$GITHUB_STEP_SUMMARY"
+            echo "Sada-e-Dil did not report online within 150s. Host log:" >> "$GITHUB_STEP_SUMMARY"
             if [ -f bot-host.log ]; then
               tail -40 bot-host.log >> "$GITHUB_STEP_SUMMARY"
             else
@@ -99,4 +99,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: data
-          key: cadence-data-${{ github.run_id }}
+          key: sada-e-dil-data-${{ github.run_id }}

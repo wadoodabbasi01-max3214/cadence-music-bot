@@ -1,4 +1,4 @@
-# Cadence — Discord music bot
+# Sada-e-Dil — Discord music bot
 
 A self-hosted, unlimited Discord music bot built on **discord.js v14**, **Lavalink v4** (with the `youtube-source` and `LavaSrc` plugins) and TypeScript. No track limits, no queue caps, no paid tier.
 
@@ -9,9 +9,10 @@ A self-hosted, unlimited Discord music bot built on **discord.js v14**, **Lavali
 - **Search picker** — `/search` lists results with a select menu; pick one track, play the top hit, or queue every result at once.
 - **Full queue control** — loop off/track/queue, shuffle, move, remove, jump, clear, pagination buttons.
 - **DJ mode & vote skip** — optional DJ role, vote-skip threshold for everyone else, configurable per server.
-- **19 audio filters** — bass boost, nightcore, vaporwave, 8D, karaoke, lo-fi and more, with stacking presets.
+- **20 audio presets** — a warm default EQ (soft bass, gentle treble) so playback never sounds harsh, plus bass boost, nightcore, vaporwave, 8D, karaoke, lo-fi and more, with stacking presets.
+- **Fast lookups** — YouTube links resolve in ~2–4s through a persistent yt-dlp worker and cache; upcoming tracks are warmed ahead so skips and track changes start instantly.
 - **Synced lyrics** — `/lyrics` with LRCLIB and LavaSrc lookups, paginated view and an optional live-following view while a track plays.
-- **Autoplay** — when the queue runs dry, Cadence keeps the music going with related tracks from the last song.
+- **Autoplay** — when the queue runs dry, Sada-e-Dil keeps the music going with related tracks from the last song.
 - **Library** — favorites, unlimited personal playlists (create, add, remove, play, autocomplete) and play history.
 - **24/7 mode** — `/stay` keeps the bot in the voice channel when the queue ends.
 - **Radio & TTS** — 20 live stations (Radio Paradise and SomaFM) plus text-to-speech via FloweryTTS.
@@ -71,10 +72,10 @@ All settings live in `.env` (see `.env.example` for the full annotated list).
 ### Music source notes
 
 - **YouTube / YouTube Music** — works out of the box with the bundled `youtube-source` plugin (`MUSIC`, `ANDROID_VR`, `WEB`, `WEBEMBEDDED`, `IOS` clients).
-- **Spotify** — add `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` (from <https://developer.spotify.com/dashboard>) for full playlist/album resolving. Without credentials, Cadence reads Spotify's public embed metadata and matches each track on YouTube Music, so links still work.
+- **Spotify** — add `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` (from <https://developer.spotify.com/dashboard>) for full playlist/album resolving. Without credentials, Sada-e-Dil reads Spotify's public embed metadata and matches each track on YouTube Music, so links still work.
 - **Apple Music** — works without a token through LavaSrc; set `APPLE_MUSIC_TOKEN` to improve reliability.
-- **Deezer** — LavaSrc 4.8 refuses to boot with Deezer enabled unless an ARL token is supplied, so Deezer is disabled in `lavalink/application.yml`. Deezer links are still supported through Cadence's built-in public API fallback (track, album, playlist, artist).
-- **SoundCloud** — Lavalink's built-in SoundCloud source can fail on tracks depending on SoundCloud's API. When that happens (or when `scsearch:` returns nothing), Cadence reads the public SoundCloud oEmbed metadata and matches the track on YouTube Music, so links still queue.
+- **Deezer** — LavaSrc 4.8 refuses to boot with Deezer enabled unless an ARL token is supplied, so Deezer is disabled in `lavalink/application.yml`. Deezer links are still supported through Sada-e-Dil's built-in public API fallback (track, album, playlist, artist).
+- **SoundCloud** — Lavalink's built-in SoundCloud source can fail on tracks depending on SoundCloud's API. When that happens (or when `scsearch:` returns nothing), Sada-e-Dil reads the public SoundCloud oEmbed metadata and matches the track on YouTube Music, so links still queue.
 - **Radio** — `/radio` lists Radio Paradise and SomaFM streams played through Lavalink's HTTP source.
 - **Everything else** — yt-dlp handles Bandcamp, Vimeo, Twitch and many more. The launcher uses `.tools/bin/yt-dlp` when present or `YTDLP_PATH` when set; the Docker image installs yt-dlp with pip.
 
@@ -93,7 +94,7 @@ All settings live in `.env` (see `.env.example` for the full annotated list).
 | `/nowplaying` | Show the current track and controls. |
 | `/seek <time>`, `/forward <time>`, `/rewind <time>` | Jump around inside the current track. |
 | `/replay` | Restart the current track. |
-| `/volume <%>` | Change volume (0–1000). |
+| `/volume <%>` | Change volume (0–100). |
 | `/grab` | Save the current track to your DMs. |
 | `/tts <text>` | Speak text in your voice channel. |
 

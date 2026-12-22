@@ -2,7 +2,7 @@ import { ActivityType, Events, type Client, type Guild, type NonThreadGuildBased
 import type { Player, Track } from "lavalink-client";
 import type { BotClient } from "./client.js";
 import { syncApplicationCommands } from "./deploy.js";
-import { rememberTrack } from "../music/autoplay.js";
+import { prefillAutoplay, rememberTrack } from "../music/autoplay.js";
 import { warmPlayback } from "../music/prefetch.js";
 import { resolveSendableChannel } from "../music/controller.js";
 import { errorEmbed } from "./ui/embeds.js";
@@ -14,7 +14,10 @@ import { logger } from "../logger.js";
 
 const log = logger.child("events");
 
+const AUTOPLAY_REQUESTER = { id: "autoplay", username: "Autoplay" };
 const TRACK_ERROR_NOTICE_MS = 10_000;
+const REFRESH_NEXT_BEFORE_END_MS = 45_000;
+const REFRESH_NEXT_MARKER = "refreshedNext";
 const ERROR_SKIP_DELAY_MS = 2000;
 const lastTrackErrorNotice = new Map<string, number>();
 const errorSkipTimers = new Map<string, NodeJS.Timeout>();
@@ -158,10 +161,32 @@ export function registerEvents(client: BotClient): void {
       }
     }
     log.info(`Now playing "${track.info.title}" in guild ${player.guildId}`);
-    warmPlayback(player.queue.tracks[0]?.info?.uri);
+    const upcoming = player.queue.tracks.slice(0, 3);
+    for (const next of upcoming) warmPlayback(next.info.uri);
+    if (upcoming.length === 0) {
+      void prefillAutoplay(manager, player, track, AUTOPLAY_REQUESTER, client.config).catch((error: unknown) => {
+        log.debug(`Autoplay prefill failed: ${errorMessage(error)}`);
+      });
+    }
     void refreshPlayerPanel(client, player).catch((error: unknown) => {
       log.warn(`Panel refresh failed: ${errorMessage(error)}`);
     });
+  });
+
+  // Stream URLs go stale after a while (403). Re-run the next track's lookup
+  // shortly before the current one ends so the hand-over uses a fresh URL.
+  manager.on("playerUpdate", (_oldPlayer, player) => {
+    const current = player.queue.current;
+    const next = player.queue.tracks[0];
+    if (!current || !next) return;
+    const duration = current.info.duration ?? 0;
+    if (duration <= 0) return;
+    const remaining = duration - player.position;
+    if (remaining < 0 || remaining > REFRESH_NEXT_BEFORE_END_MS) return;
+    const marker = `${next.info.identifier ?? ""}|${next.info.uri ?? ""}`;
+    if (player.getData<string>(REFRESH_NEXT_MARKER) === marker) return;
+    player.setData(REFRESH_NEXT_MARKER, marker);
+    warmPlayback(next.info.uri, { force: true });
   });
 
   manager.on("queueEnd", (player) => {

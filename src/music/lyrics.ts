@@ -108,7 +108,7 @@ async function fetchLrclibRecord(
   options: LyricsFetchOptions,
 ): Promise<LrclibRecord | undefined> {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const headers = { "user-agent": "CadenceDiscordBot/1.0 (https://github.com)" };
+  const headers = { "user-agent": "SadaEDilDiscordBot/1.0 (https://github.com)" };
   const signal = AbortSignal.timeout(options.timeoutMs);
   const params = new URLSearchParams({ track_name: title, artist_name: artist });
   if (Number.isFinite(durationMs) && durationMs > 0) {

@@ -1,7 +1,28 @@
 import type { Player } from "lavalink-client";
 
+// Gentle "warm" curve used as the default sound: a soft low-end lift and a
+// slight treble roll-off, so YouTube/Opus playback stops sounding harsh.
+export const WARM_EQ_BANDS: { band: number; gain: number }[] = [
+  { band: 0, gain: 0.18 },
+  { band: 1, gain: 0.26 },
+  { band: 2, gain: 0.3 },
+  { band: 3, gain: 0.24 },
+  { band: 4, gain: 0.15 },
+  { band: 5, gain: 0.07 },
+  { band: 6, gain: 0.02 },
+  { band: 7, gain: -0.02 },
+  { band: 8, gain: -0.04 },
+  { band: 9, gain: -0.06 },
+  { band: 10, gain: -0.08 },
+  { band: 11, gain: -0.1 },
+  { band: 12, gain: -0.12 },
+  { band: 13, gain: -0.14 },
+  { band: 14, gain: -0.16 },
+];
+
 export const FILTER_PRESETS = [
   "off",
+  "flat",
   "bassboost",
   "bassboost_extreme",
   "pop",
@@ -25,7 +46,8 @@ export const FILTER_PRESETS = [
 export type FilterPreset = (typeof FILTER_PRESETS)[number];
 
 export const FILTER_LABELS: Record<FilterPreset, string> = {
-  off: "Off (filters cleared)",
+  off: "Warm (default)",
+  flat: "Flat (no EQ)",
   bassboost: "Bass Boost",
   bassboost_extreme: "Bass Boost Extreme",
   pop: "Pop EQ",
@@ -57,6 +79,9 @@ export async function applyFilterPreset(player: Player, preset: FilterPreset): P
 
   switch (preset) {
     case "off":
+      await filters.setEQ(WARM_EQ_BANDS);
+      break;
+    case "flat":
       break;
     case "bassboost":
       await filters.setEQPreset("BassboostHigh");

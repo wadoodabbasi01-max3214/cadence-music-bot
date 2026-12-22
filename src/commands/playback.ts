@@ -404,9 +404,9 @@ export const volumeCommand: Command = {
   category: "Playback",
   data: new SlashCommandBuilder()
     .setName("volume")
-    .setDescription("Set the player volume (0–1000%, 100% is normal)")
+    .setDescription("Set the player volume (0–100%, 100% is normal)")
     .addIntegerOption((option) =>
-      option.setName("level").setDescription("Volume percentage from 0 to 1000").setRequired(true).setMinValue(0).setMaxValue(1000),
+      option.setName("level").setDescription("Volume percentage from 0 to 100").setRequired(true).setMinValue(0).setMaxValue(100),
     ),
   async execute(interaction, client) {
     const player = requirePlayer(client, requireGuild(interaction).id);
@@ -414,9 +414,8 @@ export const volumeCommand: Command = {
     const level = interaction.options.getInteger("level", true);
     await player.setVolume(level);
     await refreshQuietly(client, player);
-    const warning = level > 200 ? "\nCareful: above 200% can distort audio and is loud enough to hurt your ears." : "";
     await respond(interaction, {
-      embeds: [successEmbed(`Volume set to **${level}%**.${warning}`)],
+      embeds: [successEmbed(`Volume set to **${level}%**.`)],
       ephemeral: true,
     });
   },

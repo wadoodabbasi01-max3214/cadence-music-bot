@@ -1,5 +1,5 @@
 @echo off
-rem Cadence's yt-dlp launcher.
+rem Sada-e-Dil's yt-dlp launcher.
 rem Prefers the pure-Python zipapp in .tools (starts instantly, no PyInstaller
 rem temp unpacking, so it works in locked-down or sandboxed environments), then
 rem the standalone exe in .tools\bin, then any yt-dlp on PATH.

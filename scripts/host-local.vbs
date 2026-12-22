@@ -1,4 +1,4 @@
-' Starts Cadence (music engine + Discord bot) hidden and restarts the supervisor if it ever exits.
+' Starts Sada-e-Dil (music engine + Discord bot) hidden and restarts the supervisor if it ever exits.
 Dim sh, root, nodeCmd
 Set sh = CreateObject("WScript.Shell")
 root = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName)

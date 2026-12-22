@@ -225,7 +225,7 @@ export function buildTrackAddedEmbed(
 }
 
 export function buildHelpEmbed(prefix: string, color = DEFAULT_COLOR): EmbedBuilder {
-  return baseEmbed(color).setTitle("Cadence • Command Guide").setDescription(
+  return baseEmbed(color).setTitle("Sada-e-Dil • Command Guide").setDescription(
     [
       `Use \`/${prefix}\` to get started. Everything is slash-command driven and works in any voice channel.`,
       "",

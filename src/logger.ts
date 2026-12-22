@@ -41,4 +41,4 @@ export function createLogger(scope: string): Logger {
   };
 }
 
-export const logger = createLogger("cadence");
+export const logger = createLogger("sada-e-dil");

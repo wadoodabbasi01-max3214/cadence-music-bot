@@ -129,7 +129,7 @@ async function runBot() {
   let failures = 0;
   while (!stopping) {
     if (!env.DISCORD_TOKEN && !fileEnv.DISCORD_TOKEN) {
-      log("DISCORD_TOKEN is empty in .env - put your bot token in the .env file, then restart Cadence.");
+      log("DISCORD_TOKEN is empty in .env - put your bot token in the .env file, then restart Sada-e-Dil.");
       return;
     }
     const started = Date.now();
@@ -161,9 +161,9 @@ function shutdown(signal) {
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
-log("starting Cadence (local host)");
+log("starting Sada-e-Dil (local host)");
 if (!env.DISCORD_TOKEN && !fileEnv.DISCORD_TOKEN) {
-  log("DISCORD_TOKEN is empty in .env - put your bot token in the .env file; Cadence will start automatically within 5s.");
+  log("DISCORD_TOKEN is empty in .env - put your bot token in the .env file; Sada-e-Dil will start automatically within 5s.");
   process.exit(0);
 }
 port = await pickFreePort();

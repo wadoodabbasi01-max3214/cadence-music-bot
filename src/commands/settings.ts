@@ -31,7 +31,7 @@ export const settingsCommand: Command = {
         .setName("default-volume")
         .setDescription("Set the default volume for new players")
         .addIntegerOption((option) =>
-          option.setName("percent").setDescription("Volume from 0 to 1000").setRequired(true).setMinValue(0).setMaxValue(1000),
+          option.setName("percent").setDescription("Volume from 0 to 100").setRequired(true).setMinValue(0).setMaxValue(100),
         ),
     )
     .addSubcommand((sub) =>
@@ -174,7 +174,7 @@ export const statsCommand: Command = {
     }
     const rssMb = process.memoryUsage().rss / (1024 * 1024);
     const embed = baseEmbed(client.config.embedColor)
-      .setTitle("Cadence • Statistics")
+      .setTitle("Sada-e-Dil • Statistics")
       .addFields(
         { name: "Servers", value: formatNumber(guilds.size), inline: true },
         { name: "Members", value: formatNumber(users), inline: true },
@@ -278,7 +278,7 @@ export const helpCommand: Command = {
 
 export const inviteCommand: Command = {
   category: "Utility",
-  data: new SlashCommandBuilder().setName("invite").setDescription("Get a link to add Cadence to another server"),
+  data: new SlashCommandBuilder().setName("invite").setDescription("Get a link to add Sada-e-Dil to another server"),
   async execute(interaction, client) {
     const clientId = client.config.discord.clientId ?? client.user?.id;
     if (!clientId) throw new UserError("I couldn't work out my application ID.");
@@ -292,7 +292,7 @@ export const inviteCommand: Command = {
       PermissionFlagsBits.Speak |
       PermissionFlagsBits.UseExternalEmojis;
     const url = `https://discord.com/api/oauth2/authorize?client_id=${clientId}&permissions=${permissions.toString()}&scope=bot%20applications.commands`;
-    const embed = infoEmbed("Invite Cadence", `[Add Cadence to your server](${url})\n\nSlash commands are registered automatically once I join.`);
+    const embed = infoEmbed("Invite Sada-e-Dil", `[Add Sada-e-Dil to your server](${url})\n\nSlash commands are registered automatically once I join.`);
     await respond(interaction, { embeds: [embed], ephemeral: true });
   },
 };

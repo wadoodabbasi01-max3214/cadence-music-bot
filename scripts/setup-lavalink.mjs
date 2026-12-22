@@ -34,7 +34,7 @@ async function download(url, destination, { minBytes = 1024 } = {}) {
     return;
   }
   console.log(`  fetch   ${relative}`);
-  const response = await fetch(url, { redirect: "follow", headers: { "user-agent": "cadence-setup" } });
+  const response = await fetch(url, { redirect: "follow", headers: { "user-agent": "sada-e-dil-setup" } });
   if (!response.ok || !response.body) {
     throw new Error(`Failed to download ${url}: HTTP ${response.status}`);
   }
@@ -52,7 +52,7 @@ async function download(url, destination, { minBytes = 1024 } = {}) {
 
 async function resolveYtDlpRelease() {
   const response = await fetch("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest", {
-    headers: { "user-agent": "cadence-setup" },
+    headers: { "user-agent": "sada-e-dil-setup" },
   });
   if (!response.ok) throw new Error(`GitHub API returned HTTP ${response.status}`);
   const release = await response.json();

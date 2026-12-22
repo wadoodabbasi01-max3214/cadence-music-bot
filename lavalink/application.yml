@@ -17,7 +17,7 @@ plugins:
       spotify: true
       applemusic: true
       # LavaSrc 4.8+ refuses to boot if Deezer is enabled without an ARL key.
-      # Cadence still supports Deezer links through its built-in public API fallback.
+      # Sada-e-Dil still supports Deezer links through its built-in public API fallback.
       deezer: false
       yandexmusic: false
       vkmusic: false
@@ -48,10 +48,11 @@ plugins:
       albumLoadLimit: 100000
     ytdlp:
       path: ${YTDLP_PATH:yt-dlp}
-      # yt-dlp 2026.x only enables deno for YouTube's JS challenges by default.
-      # Passing the args explicitly keeps the LavaSrc defaults and enables the Node runtime.
-      # tv_embedded is tried first because YouTube's default web clients demand a sign-in
-      # ("confirm you're not a bot") for many videos; default stays as the fallback.
+      # visionos returns full-quality audio (format 251, Opus 48 kHz) without
+      # YouTube's JS challenge, so a lookup takes ~2-4s instead of 14s+.
+      # tv_embedded was removed from yt-dlp 2026.12 and the remaining web/tv
+      # clients need node JS solving and still fail format selection.
+      # skip=hls,dash leaves only direct HTTP(S) formats that lavaplayer can stream.
       customLoadArgs:
         - "-q"
         - "--no-warnings"
@@ -62,7 +63,7 @@ plugins:
         - "--js-runtimes"
         - "node"
         - "--extractor-args"
-        - "youtube:player_client=tv_embedded,default,android_vr,web_embedded"
+        - "youtube:player_client=visionos;skip=hls,dash"
       customPlaybackArgs:
         - "-q"
         - "--no-warnings"
@@ -73,7 +74,7 @@ plugins:
         - "--js-runtimes"
         - "node"
         - "--extractor-args"
-        - "youtube:player_client=tv_embedded,default,android_vr,web_embedded"
+        - "youtube:player_client=visionos;skip=hls,dash"
     flowerytts:
       voice: ${TTS_VOICE:default}
       translate: false
@@ -101,7 +102,13 @@ lavalink:
       http: true
       local: false
     frameBufferDurationMs: 5000
-    bufferDurationMs: 400
+    # Shorter pre-buffer + max Opus quality + high-quality resampling:
+    # tracks start sooner and the audio stays warm instead of harsh.
+    bufferDurationMs: 100
+    opusEncodingQuality: 10
+    resamplingQuality: HIGH
+    trackStuckThresholdMs: 15000
+    useSeekGhosting: true
     youtubeSearchEnabled: false
     soundcloudSearchEnabled: true
     gc-warnings: true

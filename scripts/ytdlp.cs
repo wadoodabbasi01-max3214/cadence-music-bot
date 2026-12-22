@@ -1,4 +1,4 @@
-// Cadence's yt-dlp launcher for Windows.
+// Sada-e-Dil's yt-dlp launcher for Windows.
 //
 // LavaSrc launches the configured yt-dlp path with ProcessBuilder. On Windows,
 // Java routes .cmd/.bat files through cmd.exe, which then splits any argument
@@ -89,8 +89,39 @@ static class YtdlpShim
         return null;
     }
 
+    static string FindOnPath(string exeName)
+    {
+        string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (string dir in pathEnv.Split(';'))
+        {
+            string trimmed = dir.Trim().Trim('"');
+            if (trimmed.Length == 0) continue;
+            try
+            {
+                string candidate = Path.Combine(trimmed, exeName);
+                if (File.Exists(candidate)) return candidate;
+            }
+            catch
+            {
+                // malformed PATH entry
+            }
+        }
+        return null;
+    }
+
     static string FindNode()
     {
+        string onPath = FindOnPath("node.exe");
+        if (onPath != null) return onPath;
+        string[] candidates =
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs", "node.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "nodejs", "node.exe"),
+        };
+        foreach (string candidate in candidates)
+        {
+            if (File.Exists(candidate)) return candidate;
+        }
         try
         {
             var psi = new ProcessStartInfo("cmd.exe", "/c where node")

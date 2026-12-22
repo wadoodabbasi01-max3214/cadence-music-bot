@@ -1,7 +1,7 @@
 {
-  "name": "cadence-music-bot",
+  "name": "sada-e-dil-music-bot",
   "version": "1.0.0",
-  "description": "Cadence — a premium, unlimited Discord music bot powered by Lavalink v4 and discord.js v14",
+  "description": "Sada-e-Dil — a premium, unlimited Discord music bot powered by Lavalink v4 and discord.js v14",
   "type": "module",
   "main": "dist/index.js",
   "engines": {
