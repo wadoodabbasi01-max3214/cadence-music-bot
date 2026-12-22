@@ -39,12 +39,31 @@ function keyOf(argv) {
   return crypto.createHash("sha256").update(argv.join("\u0001")).digest("hex");
 }
 
+// lavaplayer can only stream direct HTTP media URLs. YouTube's HLS manifest
+// URLs (m3u8_native / manifest.googlevideo.com) answer HTTP 400 there, so a
+// cached playback entry pointing at one is treated as a miss.
+function isDirectFormat(format) {
+  const url = typeof format?.url === "string" ? format.url : "";
+  if (!/^https?:\/\//i.test(url) || /manifest\.googlevideo\.com/i.test(url)) return false;
+  if (format.protocol && !/^https?$/i.test(format.protocol)) return false;
+  return true;
+}
+
+function isUsableCacheEntry(data) {
+  if (data.length > 200000) return true;
+  const json = parseJsonObject(data);
+  if (!json) return true;
+  if (json._type) return true;
+  return isDirectFormat(json);
+}
+
 function readFresh(file) {
   try {
     const stat = fs.statSync(file);
     if (Date.now() - stat.mtimeMs > TTL_MS) return null;
     const data = fs.readFileSync(file);
-    return data.length > 0 ? data : null;
+    if (data.length === 0 || !isUsableCacheEntry(data)) return null;
+    return data;
   } catch {
     return null;
   }
@@ -109,9 +128,21 @@ function resolveYtDlp() {
   return { cmd: "yt-dlp", prefix: [] };
 }
 
+const DIRECT_SELECTOR = "bestaudio[protocol^=http]/best[protocol^=http]/bestaudio";
+
+// `-f bestaudio` lets yt-dlp pick HLS manifest formats on some clients; ask
+// for a direct HTTP format first so the URL lavaplayer receives is streamable.
+function effectiveArgs(argv) {
+  const out = [...argv];
+  for (let i = 0; i < out.length - 1; i += 1) {
+    if (out[i] === "-f" && out[i + 1] === "bestaudio") out[i + 1] = DIRECT_SELECTOR;
+  }
+  return out;
+}
+
 function runInherit() {
   const { cmd, prefix } = resolveYtDlp();
-  const child = spawn(cmd, [...prefix, ...args], { stdio: "inherit", windowsHide: true });
+  const child = spawn(cmd, [...prefix, ...effectiveArgs(args)], { stdio: "inherit", windowsHide: true });
   child.on("error", () => process.exit(1));
   child.on("close", (code) => process.exit(code ?? 1));
 }
@@ -119,7 +150,7 @@ function runInherit() {
 function runCapture() {
   const { cmd, prefix } = resolveYtDlp();
   return new Promise((resolve) => {
-    const child = spawn(cmd, [...prefix, ...args], {
+    const child = spawn(cmd, [...prefix, ...effectiveArgs(args)], {
       stdio: ["ignore", "pipe", "inherit"],
       windowsHide: true,
     });
@@ -157,7 +188,7 @@ function playbackArgsFor(loadArgs, url) {
 // yt-dlp's `-f bestaudio` pick: best audio-only format, falling back to muxed.
 function bestAudioFormat(json) {
   const formats = Array.isArray(json.formats) ? json.formats : [];
-  const usable = formats.filter((format) => format && format.url && format.acodec && format.acodec !== "none");
+  const usable = formats.filter((format) => format && isDirectFormat(format) && format.acodec && format.acodec !== "none");
   if (usable.length === 0) return null;
   const rate = (format) => Number(format.abr ?? format.tbr ?? 0);
   const audioOnly = usable.filter((format) => !format.vcodec || format.vcodec === "none");
